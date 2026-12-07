@@ -41,6 +41,8 @@ const SESSION = 'web/src/screens/SessionScreen.svelte'
 const NOTEBOOK = 'web/src/components/notebook/Notebook.svelte'
 const COMPETITIONS = 'web/src/screens/CompetitionsScreen.svelte'
 const CONTEST = 'web/src/screens/ContestScreen.svelte'
+const QUIZ = 'web/src/screens/QuizScreen.svelte'
+const QUIZ_HOST = 'web/src/screens/QuizHostScreen.svelte'
 const ROWS = 'web/src/components/ui/RowsSkeleton.svelte'
 
 /** All web sources — used to check that something is gone everywhere. */
@@ -214,6 +216,8 @@ test('every screen that takes over from the splash reports readiness', () => {
     ['notebook', NOTEBOOK],
     ['competitions', COMPETITIONS],
     ['contest', CONTEST],
+    ['quiz phone', QUIZ],
+    ['quiz projector', QUIZ_HOST],
     ['router', APP],
   ] as const) {
     const source = code(read(file))
@@ -236,10 +240,11 @@ test('every screen that takes over from the splash reports readiness', () => {
 })
 
 test('the splash stands where the skeleton was, and on a screen it is the screen-sized one', () => {
-  // Router: all six waits for a route chunk — reader, competitions, contests,
+  // Router: all seven waits for a route chunk — reader, competitions,
+  // contests, quizzes (one wait for the phone's chunk and the projector's),
   // panel (twice: the panel address and the root) and room.
   const app = code(read(APP))
-  assert.equal(app.match(/<Splash \/>/g)?.length, 6, 'not every route wait shows the splash')
+  assert.equal(app.match(/<Splash \/>/g)?.length, 7, 'not every route wait shows the splash')
   assert.doesNotMatch(app, /<Splash size="pane"/, 'a pane splash in place of a screen')
   // Panel and reader: the whole screen.
   assert.match(code(read(ADMIN)), /<Splash \/>/, 'the panel lost the splash')

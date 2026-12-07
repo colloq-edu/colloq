@@ -51,6 +51,7 @@ import { competitionBackend } from './competitions/runner-port.js'
 import { assertCompetitionCapability } from './competitions/capabilities.js'
 import { createWorkerStartup } from './competitions/worker-startup.js'
 import { startContestJudge, stopContestJudge } from './contests/pump.js'
+import { startQuizzes, stopQuizzes } from './quizzes/live.js'
 import { startRemoteRunners, stopRemoteRunners } from './competitions/remote/liveness.js'
 import { installOutboundProxy } from './outbound.js'
 import { migratePages } from './publish/migrate-pages.js'
@@ -225,6 +226,17 @@ server.listen(config.port, ...(bindAddr ? ([bindAddr] as const) : ([] as const))
    * phases by the clock, judge or no judge.
    */
   void startContestJudge().catch((error: unknown) => console.error('[contests] the judge did not start', error))
+  /*
+   * The quizzes the previous life left being played get their timers back
+   * (a reading pause opens, an open question whose time ran out is
+   * revealed), and the minute sweep that ends the abandoned ones starts
+   * (quizzes/live.ts).
+   */
+  try {
+    startQuizzes()
+  } catch (error) {
+    console.error('[quizzes] the runs did not resume', error)
+  }
 })
 
 /**
@@ -343,6 +355,8 @@ async function shutdown(signal: string): Promise<void> {
    * life; the kernels on its machine never notice (remote-classes.md §11.4).
    */
   machineTunnels().shutdown()
+  // The quiz sockets are a server of their own (quizzes/socket.ts); the runs stay in the tables.
+  stopQuizzes()
 
   // "Was here" marks that did not get to leave in a batch: there are few of
   // them and they are cheap, and without this line a restart in the middle of

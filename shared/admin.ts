@@ -314,6 +314,16 @@ export type AdminAuditAction =
   | 'contest.problem.tests'
   | 'contest.rejudged'
   | 'contest.entrant.removed'
+  /**
+   * Quizzes (routes/admin-quizzes.ts): made (`from` — the quiz it was copied
+   * from), deleted, a run started (`runId`, `pin`, `questions`) and a run's
+   * results deleted (`runId`). Saving is not recorded: the editor saves on
+   * every pause in typing, and the log would be nothing but that.
+   */
+  | 'quiz.created'
+  | 'quiz.deleted'
+  | 'quiz.run.started'
+  | 'quiz.run.deleted'
   | 'environment.created'
   | 'environment.edited'
   | 'environment.deleted'
@@ -402,6 +412,10 @@ export const ADMIN_AUDIT_ACTIONS: readonly AdminAuditAction[] = [
   'contest.problem.tests',
   'contest.rejudged',
   'contest.entrant.removed',
+  'quiz.created',
+  'quiz.deleted',
+  'quiz.run.started',
+  'quiz.run.deleted',
   'environment.created',
   'environment.edited',
   'environment.deleted',
@@ -432,6 +446,8 @@ export type AdminAuditTargetType =
   | 'competition'
   /** A contest (routes/admin-contests.ts). */
   | 'contest'
+  /** A quiz (routes/admin-quizzes.ts); its runs are recorded against it. */
+  | 'quiz'
   | 'entrant'
   | 'environment'
   | 'settings'

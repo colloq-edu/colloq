@@ -17,7 +17,7 @@ import { getLocale } from '@shared/i18n-runtime'
  * panel, nor the reader. All it shares with them is `common` and the trimmed
  * server catalog.
  */
-export type MessageArea = 'room' | 'room-extra' | 'admin' | 'reader' | 'competitions'
+export type MessageArea = 'room' | 'room-extra' | 'admin' | 'reader' | 'competitions' | 'quizzes'
 
 /*
  * Listed by hand and in full, because the bundler cannot parse
@@ -36,6 +36,8 @@ const MODULES: Record<string, () => Promise<unknown>> = {
   'reader-en': () => import('./messages/reader-en'),
   'competitions-ru': () => import('./messages/competitions-ru'),
   'competitions-en': () => import('./messages/competitions-en'),
+  'quizzes-ru': () => import('./messages/quizzes-ru'),
+  'quizzes-en': () => import('./messages/quizzes-en'),
 }
 
 const loading = new Map<string, Promise<unknown>>()

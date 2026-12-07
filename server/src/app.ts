@@ -41,6 +41,7 @@ import { adminAuthRoutes } from './routes/admin-auth.js'
 import { adminAuditRoutes } from './routes/admin-audit.js'
 import { adminCompetitionRoutes } from './routes/admin-competitions.js'
 import { adminContestRoutes } from './routes/admin-contests.js'
+import { adminQuizRoutes } from './routes/admin-quizzes.js'
 import { adminEnvironmentRoutes } from './routes/admin-environments.js'
 import { adminImportRoutes } from './routes/admin-import.js'
 import { adminInstanceRoutes } from './routes/admin-instance.js'
@@ -53,6 +54,7 @@ import { aiRoutes } from './routes/ai.js'
 import { banRoutes } from './routes/bans.js'
 import { competitionRoutes } from './routes/competitions.js'
 import { contestRoutes } from './routes/contests.js'
+import { quizRoutes } from './routes/quizzes.js'
 import { dependencyRoutes } from './dependencies/routes.js'
 import { councilRoutes } from './routes/council.js'
 import { courseRoutes } from './routes/courses.js'
@@ -318,6 +320,13 @@ app.use((req, res, next) => {
   void attachSsoIdentity(req, res, next)
 })
 
+/*
+ * A quiz is saved whole (routes/admin-quizzes.ts): a hundred questions, each
+ * with up to 4000 characters of code or a 500-point chart, outgrow the
+ * megabyte every other body lives within. This one door gets room for them;
+ * the parser below then finds the body read and leaves it alone.
+ */
+app.put('/api/admin/quizzes/:id', express.json({ limit: '3mb' }))
 app.use(express.json({ limit: '1mb' }))
 
 /**
@@ -633,6 +642,9 @@ app.use(adminCompetitionRoutes())
 // The contests' panel, beside the competitions' and under the same right
 // (routes/admin-contests.ts); their participants are answered below.
 app.use(adminContestRoutes())
+// The quizzes' panel, beside the contests' and under the same right
+// (routes/admin-quizzes.ts); their players are answered below.
+app.use(adminQuizRoutes())
 app.use(adminImportRoutes())
 app.use(sessionRoutes())
 // The ban doors — right behind sign-in: they are about the same people and live
@@ -660,6 +672,9 @@ app.use(competitionRoutes())
 // cookie, slid by the router above on every `/api/k` request — hence after it
 // (routes/contests.ts).
 app.use(contestRoutes())
+// A quiz's players: no cookie, a PIN and a name, then a token of their own
+// (routes/quizzes.ts); the live game is a socket (quizzes/socket.ts).
+app.use(quizRoutes())
 app.use(dependencyRoutes())
 
 app.use('/api', (_req, res) => res.status(404).json({ error: tr('common.notFound') }))

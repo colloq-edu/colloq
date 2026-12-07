@@ -35,6 +35,7 @@ test('every area speaks every language, and the loader names every module', () =
   const files = fs.readdirSync(folder).sort()
   assert.deepEqual(files, [
     'admin-en.ts', 'admin-ru.ts', 'competitions-en.ts', 'competitions-ru.ts',
+    'quizzes-en.ts', 'quizzes-ru.ts',
     'reader-en.ts', 'reader-ru.ts', 'room-en.ts', 'room-extra-en.ts', 'room-extra-ru.ts', 'room-ru.ts',
   ])
   // The names are listed in the loader by hand (the bundler does not read

@@ -34,6 +34,7 @@ import { getSession, syncParticipantRole, touchLastSeenAll } from './db.js'
 import { roleFor } from './routes/sessions.js'
 import { kernelRetirementInProgress } from './kernel/retirement.js'
 import { machineTunnels } from './kernel/remote/tunnel.js'
+import { handleQuizUpgrade, QUIZ_PATH } from './quizzes/socket.js'
 
 /** A whole notebook's state travels in one sync frame; images make it big. */
 const MAX_WS_PAYLOAD = 16 * 1024 * 1024
@@ -221,6 +222,16 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
   } catch {
     return reject(socket)
   }
+
+  /*
+   * A quiz's socket (`/quiz/<runId>`) is not a room's: no room token, a
+   * player's own token or the host's staff cookie, and a server of its own
+   * with a small frame cap (quizzes/socket.ts). After the Origin rule above,
+   * which holds for it as for the rooms: the host's socket rides the staff
+   * cookie.
+   */
+  const asQuiz = QUIZ_PATH.exec(url.pathname)
+  if (asQuiz) return handleQuizUpgrade(req, socket, head, url, asQuiz[1])
 
   const asFile = FILE_PATH.exec(url.pathname)
   const match = asFile ?? UPGRADE_PATH.exec(url.pathname)

@@ -4,6 +4,7 @@
     | 'courses'
     | 'competitions'
     | 'contests'
+    | 'quizzes'
     | 'environments'
     | 'oracle'
     | 'teachers'
@@ -24,6 +25,7 @@
     courses = $state<number | null>(null)
     competitions = $state<number | null>(null)
     contests = $state<number | null>(null)
+    quizzes = $state<number | null>(null)
     teachers = $state<number | null>(null)
     environments = $state<number | null>(null)
 
@@ -64,6 +66,7 @@
           else if (tab === 'courses') this.courses = n
           else if (tab === 'competitions') this.competitions = n
           else if (tab === 'contests') this.contests = n
+          else if (tab === 'quizzes') this.quizzes = n
           else if (tab === 'teachers') this.teachers = n
           else if (tab === 'environments') this.environments = n
         } catch {
@@ -85,6 +88,7 @@
           adminApi.listCompetitions().then((r) => r.competitions.length),
         ),
         ask('contests', this.contests, () => adminApi.contests.list().then((r) => r.contests.length)),
+        ask('quizzes', this.quizzes, () => quizzesApi.list().then((r) => r.quizzes.length)),
         ask('teachers', this.teachers, () => adminApi.listTeachers().then((l) => l.length)),
         ask('environments', this.environments, () =>
           adminApi.listEnvironments().then((r) => r.environments.length),
@@ -105,6 +109,7 @@
   import Wordmark from '@/components/ui/Wordmark.svelte'
   import { adminAuth } from '@/admin/auth.svelte'
   import { adminApi } from '@/lib/adminApi'
+  import { quizzesApi } from '@/admin/quizzes'
   import { cn } from '@/lib/utils'
   import { colorForId } from '@shared/protocol'
   /*
@@ -184,6 +189,20 @@
       icon: 'code',
       href: '/admin/contests',
       count: navCounts.contests,
+    },
+    /*
+     * Quizzes right under contests: another thing the teacher sets the
+     * class, a module of its own (docs/architecture/quizzes.md), and played
+     * in the hall rather than solved over a week — so a row of its own, not
+     * a kind of contest. The bolt, not the mockup's clock: a timed question
+     * is what it marks, and the icon set has no clock.
+     */
+    {
+      id: 'quizzes',
+      label: tr('admin.quizzes.title'),
+      icon: 'bolt',
+      href: '/admin/quizzes',
+      count: navCounts.quizzes,
     },
     {
       id: 'environments',

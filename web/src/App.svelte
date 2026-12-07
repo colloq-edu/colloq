@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tr } from '@shared/i18n'
   import { OPEN_ROOM } from '@shared/rules'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import Icon from '@/components/ui/Icon.svelte'
   import Splash from '@/components/ui/Splash.svelte'
   import JoinScreen from '@/screens/JoinScreen.svelte'
@@ -25,6 +25,7 @@
     readContestRoute,
     readCourseId,
     readPublicRoute,
+    readQuizRoute,
     readRoomRoute,
   } from '@/lib/routes'
   import { upgradeIfStaff } from '@/screens/staff'
@@ -89,6 +90,18 @@
    * address of their own (docs/architecture/contests.md · §0).
    */
   const contest = $derived(readContestRoute(path))
+  /*
+   * Quizzes (`/q`, `/q/<PIN>`, `/q/host/<runId>`): a phone in a hall with a
+   * PIN and a name, or the projector (docs/architecture/quizzes.md · §7).
+   */
+  const quiz = $derived(readQuizRoute(path))
+  /*
+   * Which of the two quiz chunks, as a value of its own: `{#await}` runs again
+   * on any change of what its expression reads, and reading `quiz` there
+   * would rebuild the game — and drop its socket — when `/q` gains its PIN.
+   * A boolean that stays the same wakes nothing.
+   */
+  const quizHost = $derived(quiz?.view === 'host')
 
   /*
    * The admin panel arrives on demand, for the same reason the notebook's
@@ -163,6 +176,35 @@
       'competitions',
       language.current,
     ))
+
+  /*
+   * And quizzes, in two chunks of their own with a dictionary of their own
+   * (lib/screen-language.ts · quizzes): the phone that came for a PIN box and
+   * four buttons is the lightest page of the product, and the projector's
+   * screens are not a byte of it.
+   */
+  let quizChunk: Promise<typeof import('@/screens/QuizScreen.svelte').default> | null = null
+  let quizHostChunk: Promise<typeof import('@/screens/QuizHostScreen.svelte').default> | null = null
+  /*
+   * Untracked: the `{#await}` that calls this would otherwise depend on the
+   * language it was first loaded in, and a language switch would run it again
+   * and rebuild a live game. The switch reaches the quiz words through
+   * reloadAreaMessages, as for every screen.
+   */
+  const quizScreen = (host: boolean) =>
+    untrack(() =>
+      host
+        ? (quizHostChunk ??= loadLocalizedScreen(
+            () => import('@/screens/QuizHostScreen.svelte').then((m) => m.default),
+            'quizzes',
+            language.current,
+          ))
+        : (quizChunk ??= loadLocalizedScreen(
+            () => import('@/screens/QuizScreen.svelte').then((m) => m.default),
+            'quizzes',
+            language.current,
+          )),
+    )
 
   let session = $state<SessionInfo | null>(null)
   let identity = $state<StoredIdentity | null>(null)
@@ -641,6 +683,18 @@
     <Splash />
   {:then ContestPage}
     <ContestPage route={contest} onnavigate={(next) => navigate(next)} />
+  {/await}
+{:else if quiz}
+  <!--
+    A quiz's pages: before the panel and the room, since `/q/…` overlaps with
+    neither. The phone and the projector are two chunks behind one wait, and
+    the wait reads only `quizHost`: the address gaining a PIN (`/q` →
+    `/q/<PIN>`) must not rebuild the game under the player.
+  -->
+  {#await quizScreen(quizHost)}
+    <Splash />
+  {:then QuizPage}
+    <QuizPage route={quiz} onreplace={(next) => replace(next)} />
   {/await}
 {:else if isAdmin}
   {#await adminScreen()}
