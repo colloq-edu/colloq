@@ -1418,6 +1418,35 @@ export const roomMessages: MessageCatalog = {
     "ru": "Esc ещё раз — закрыть проекцию",
     "en": "Esc again to close the projection"
   },
+  // The cross on a running lecture's tab (SessionScreen · closeTab, TabStrip · closeTitle).
+  "room.lecture.closeAsk.tab": {
+    "ru": "Закончить лекцию и закрыть документ",
+    "en": "End the lecture and close the document"
+  },
+  "room.lecture.closeAsk.title": {
+    "ru": "Закончить лекцию?",
+    "en": "End the lecture?"
+  },
+  "room.lecture.closeAsk.text": {
+    "ru": "Проекция погаснет, пометки на всех страницах сотрутся без возврата, документ уйдёт с общего экрана у всех.",
+    "en": "The projection turns off, the ink on every page is erased for good, and the document leaves the shared screen for everyone."
+  },
+  "room.lecture.closeAsk.other": {
+    "ru": "Лекцию ведёт {name}. Проекция погаснет, пометки на всех страницах сотрутся без возврата, документ уйдёт с общего экрана у всех.",
+    "en": "{name} is presenting. The projection turns off, the ink on every page is erased for good, and the document leaves the shared screen for everyone."
+  },
+  "room.lecture.closeAsk.offline": {
+    "ru": "Нет связи с сервером. Закончить лекцию можно будет после подключения.",
+    "en": "No connection to the server. You can end the lecture once it is back."
+  },
+  "room.lecture.closeAsk.yes": {
+    "ru": "Закончить и закрыть",
+    "en": "End and close"
+  },
+  "room.lecture.closeAsk.no": {
+    "ru": "Отмена",
+    "en": "Cancel"
+  },
   "room.ui.282": {
     "ru": "Указка — ведите пальцем или пером",
     "en": "Pointer — move your finger or pen"

@@ -18,7 +18,7 @@
   import { fly } from 'svelte/transition'
   import Icon from '@/components/ui/Icon.svelte'
   import type { Lead } from '@/lib/follow'
-  import type { TabKey } from '@/lib/tabs.svelte'
+  import type { CloseAct, TabKey } from '@/lib/tabs.svelte'
   import { baseOf, kindOf } from '@shared/paths'
   import { iconFor } from '@/lib/file-icons'
   import { accessOptions, bookMark, type BookTab } from '@/lib/book-access'
@@ -31,8 +31,11 @@
     active: TabKey
     /** The shared-screen document: its tab is marked and closes differently. */
     board: string | null
-    /** Whether the shared document may be removed for the whole room. */
-    mayBoard: boolean
+    /**
+     * What the cross on this tab does (lib/tabs.svelte · `closeAct`): the
+     * same rule the press goes by, so the title never promises another act.
+     */
+    actOf: (path: string) => CloseAct
     /** Whom we follow through the document, if there is anyone to follow. */
     lead: Lead | null
     /** The presenter was here and left — not the same as "no presenter". */
@@ -84,7 +87,7 @@
     tabs,
     active,
     board,
-    mayBoard,
+    actOf,
     lead,
     orphaned,
     following = true,
@@ -309,10 +312,10 @@
   const OFF = 'text-muted hover:text-ink'
 
   function closeTitle(path: string): string {
-    if (path !== board) return tr('room.ui.141')
-    return mayBoard
-      ? tr('room.ui.745')
-      : tr('room.ui.746')
+    const act = actOf(path)
+    if (act === 'lecture') return tr('room.lecture.closeAsk.tab')
+    if (act === 'board') return tr('room.ui.745')
+    return path === board ? tr('room.ui.746') : tr('room.ui.141')
   }
 </script>
 
@@ -448,7 +451,9 @@
           Close. For whoever put the document up for the room, it removes it for
           everyone; for whoever opened it for themselves, only for themselves;
           for a student who may not remove the shared document, it takes them to
-          the notebook, and the document stays with the room. The button lives
+          the notebook, and the document stays with the room; on a running
+          lecture, for whoever may end it, the room asks "End the lecture?"
+          and on "yes" ends it and removes the document. The button lives
           on the tab, not in the files panel: people close what they are looking
           at, right where they are looking at it.
         -->
