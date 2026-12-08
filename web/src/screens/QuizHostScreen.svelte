@@ -17,8 +17,6 @@
   waiting.
 -->
 <script lang="ts">
-  // The quiz screens' utilities live in their own sheet, not in every room's (tailwind.config.js · quizSources).
-  import '@/quizzes.css'
   import { tr } from '@shared/i18n'
   import type { QuizClientFrame } from '@shared/quiz-protocol'
   import { untrack } from 'svelte'

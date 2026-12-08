@@ -1,21 +1,6 @@
-/**
- * The quiz screens' own sources. Their utilities go to src/quizzes.css (built
- * by tailwind.quizzes.config.js), loaded only with those screens, and not to
- * index.css: the global sheet is part of every cold room's transfer budget
- * (tests/browser/room-loading.spec.ts), and a projector's 24 px code or a
- * phone's answer rows have no business in it.
- */
-export const quizSources = [
-  './src/components/quizzes/**/*.{ts,svelte}',
-  './src/admin/quizzes/**/*.{ts,svelte}',
-  './src/admin/quizzes.ts',
-  './src/admin/screens/Quiz*.svelte',
-  './src/screens/Quiz*.svelte',
-]
-
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{ts,svelte}', ...quizSources.map((source) => `!${source}`)],
+  content: ['./index.html', './src/**/*.{ts,svelte}'],
   /*
    * `hover:*` — only where there is a real pointer: the flag wraps EVERY such
    * utility in `@media (hover: hover) and (pointer: fine)`.

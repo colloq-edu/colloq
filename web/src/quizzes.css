@@ -1,4 +1,0 @@
-/* The quiz screens' utilities (tailwind.quizzes.config.js): loaded with those
-   screens only, so a cold room never downloads them. */
-@config "../tailwind.quizzes.config.js";
-@tailwind utilities;

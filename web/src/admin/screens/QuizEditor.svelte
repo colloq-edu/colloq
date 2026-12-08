@@ -15,8 +15,6 @@
   questionProblems), before it asks the server.
 -->
 <script lang="ts">
-  // The quiz screens' utilities live in their own sheet, not in every room's (tailwind.config.js · quizSources).
-  import '@/quizzes.css'
   import { tr } from '@shared/i18n'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import {

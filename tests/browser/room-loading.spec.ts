@@ -40,12 +40,14 @@ for (const locale of ['ru', 'en'] as const) {
       fs.writeFileSync(`scratchpad/room-transfer-${locale}.json`, JSON.stringify({ locale, gzipKiB, resources }, null, 2) + '\n')
       await page.screenshot({ path: `scratchpad/room-final-${locale}.png` })
       await testInfo.attach('initial-room-transfer', { body: JSON.stringify({ locale, gzipKiB, resources }, null, 2), contentType: 'application/json' })
-      // 400 KiB until 0.32: quizzes added a top-level route to App (`/q`) and
+      // 400 KiB until 0.32. Quizzes added a top-level route to App (`/q`) and
       // share four small modules with the room (wakelock, fullscreen,
-      // controls, syntax), which Rollup now ships as chunks of their own —
-      // about 1.3 KiB together. Their sheet and the lecture's end question were
-      // taken out of the room instead (tests/quizzes-css.test.mts).
-      expect(gzipKiB).toBeLessThanOrEqual(402)
+      // controls, syntax), which Rollup now ships as chunks of their own:
+      // about 1.3 KiB. Their utility classes add 1.25 KiB to index.css. A
+      // separate quiz sheet was tried in 0.32.0 and broke the admin panel:
+      // see tests/tailwind-one-sheet.test.mts. The lecture's end question
+      // still left the room for a chunk of its own.
+      expect(gzipKiB).toBeLessThanOrEqual(403)
       expect(resources.some(resource => /codemirror-/.test(resource.file))).toBe(true)
       expect(resources.some(resource => /room-extra|ChatTurn|CellOutputs|Markdown|render-/.test(resource.file))).toBe(false)
       expect(await page.locator('body').innerText()).not.toMatch(/\b(?:room|common|activity|server)\.[a-zA-Z_][\w.]*/)
