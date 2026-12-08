@@ -378,8 +378,13 @@ test('the projector draws at the mockup frame and scales it; buttons give the fo
   const controls = code(read('web/src/components/quizzes/host/Controls.svelte'))
   assert.match(controls, /\.blur\(\)/)
   const lobby = code(read('web/src/components/quizzes/host/Lobby.svelte'))
-  assert.match(lobby, /<QrCode text=\{qrTarget\(joinUrl, pin\)\}/)
+  assert.match(lobby, /const link = \$derived\(pin \? qrTarget\(joinUrl, pin\) : ''\)/)
+  assert.match(lobby, /<QrCode text=\{link\}/)
   assert.match(lobby, /pinSpaced\(pin\)/)
+  // A click on the code copies the very link it encodes, and gives the focus back.
+  assert.match(lobby, /async function copyLink\(event: MouseEvent\): Promise<void> \{\s*;\(event\.currentTarget as HTMLElement\)\.blur\(\)/)
+  assert.match(lobby, /await copyText\(link\)/)
+  assert.match(lobby, /onclick=\{\(event\) => void copyLink\(event\)\}/)
 })
 
 test('the final links to the results in the panel', () => {
