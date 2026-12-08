@@ -40,7 +40,12 @@ for (const locale of ['ru', 'en'] as const) {
       fs.writeFileSync(`scratchpad/room-transfer-${locale}.json`, JSON.stringify({ locale, gzipKiB, resources }, null, 2) + '\n')
       await page.screenshot({ path: `scratchpad/room-final-${locale}.png` })
       await testInfo.attach('initial-room-transfer', { body: JSON.stringify({ locale, gzipKiB, resources }, null, 2), contentType: 'application/json' })
-      expect(gzipKiB).toBeLessThanOrEqual(400)
+      // 400 KiB until 0.32: quizzes added a top-level route to App (`/q`) and
+      // share four small modules with the room (wakelock, fullscreen,
+      // controls, syntax), which Rollup now ships as chunks of their own —
+      // about 1.3 KiB together. Their sheet and the lecture's end question were
+      // taken out of the room instead (tests/quizzes-css.test.mts).
+      expect(gzipKiB).toBeLessThanOrEqual(402)
       expect(resources.some(resource => /codemirror-/.test(resource.file))).toBe(true)
       expect(resources.some(resource => /room-extra|ChatTurn|CellOutputs|Markdown|render-/.test(resource.file))).toBe(false)
       expect(await page.locator('body').innerText()).not.toMatch(/\b(?:room|common|activity|server)\.[a-zA-Z_][\w.]*/)

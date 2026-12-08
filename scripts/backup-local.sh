@@ -47,6 +47,7 @@
 #
 # The second file next to it is an archive with everything the database does
 # not hold: workspace (what was uploaded into the rooms), competition files,
+# contest tests, the pictures of quiz questions (data/quizzes),
 # wheel sets, the images of cell outputs (data/blobs), the files of class pages
 # (data/page-files: the database only names them by hash), the signing key and
 # the installation token, and the notebooks' tails (data/doc-tail: what each
@@ -196,7 +197,7 @@ if [ "$STATE" = "$APP" ]; then SHOW=""; else SHOW="$STATE/"; fi
 
 # What goes into the file archive; see the header for why each one.
 set --
-for p in workspace data/competitions data/contests data/dependencies data/blobs data/page-files data/doc-tail data/session-secret data/setup-token "$ENV_LISTS"/*.txt; do
+for p in workspace data/competitions data/contests data/quizzes data/dependencies data/blobs data/page-files data/doc-tail data/session-secret data/setup-token "$ENV_LISTS"/*.txt; do
   if [ -e "$p" ] || [ -L "$p" ]; then set -- "$@" "$p"; fi
 done
 

@@ -1,8 +1,10 @@
 import type {MessageCatalog} from '../i18n-types.js'
 import { contestAdminMessages } from './contests-admin.js'
+import { quizAdminMessages } from './quizzes-admin.js'
 
 export const adminMessages: MessageCatalog = {
   ...contestAdminMessages,
+  ...quizAdminMessages,
   "admin.resources.cpuLabel": {
     "ru": "Процессор, ядер",
     "en": "Processor, cores"
@@ -6109,6 +6111,22 @@ export const adminMessages: MessageCatalog = {
   "admin.audit.action.publication.room_access": {
     "ru": "Изменён вход в комнату со страницы",
     "en": "Room access from a page changed"
+  },
+  "admin.audit.action.quiz.created": {
+    "ru": "Создан квиз",
+    "en": "Quiz created"
+  },
+  "admin.audit.action.quiz.deleted": {
+    "ru": "Удалён квиз",
+    "en": "Quiz deleted"
+  },
+  "admin.audit.action.quiz.run.started": {
+    "ru": "Квиз запущен",
+    "en": "Quiz run started"
+  },
+  "admin.audit.action.quiz.run.deleted": {
+    "ru": "Удалены итоги запуска квиза",
+    "en": "Quiz run results deleted"
   },
   "admin.audit.action.competition.created": {
     "ru": "Создано соревнование",

@@ -91,7 +91,7 @@
   const loadFileBar = () => import('@/components/editor/FileBar.svelte')
   import { leaderFor, sameLead, type Lead } from '@/lib/follow'
   import { loadPdf } from '@/lib/pdf.svelte'
-  import { Tabs } from '@/lib/tabs.svelte'
+  import { closeAct, Tabs } from '@/lib/tabs.svelte'
   import { holdFile, releaseFile, type FileDoc } from '@/lib/filedoc.svelte'
   import { baseOf, kindOf, runnerFor } from '@shared/paths'
   import { api } from '@/lib/api'
@@ -1440,19 +1440,80 @@
    * away from it to the notebook: nobody is forced to watch, and the tab
    * stays where it is.
    *
-   * While a lecture is running, the cross removes the document for nobody:
-   * a lecture is ended with an explicit "End", and the server rejects
-   * `board:close` in words at that time anyway. The cross on its tab means
-   * "leave here", and forty minutes of annotation on the projector must not
-   * depend on a click that missed the neighbouring tab.
+   * While a lecture is running, the cross on its tab asks first — for
+   * whoever may end it (lib/tabs.svelte · `closeAct`). "Yes" ends the lecture
+   * and removes the document in one go: the teacher closing the tab wants it
+   * gone, not a hunt for "End" followed by a second press of the cross. For
+   * everyone else the cross still means "leave here".
    */
+  const crossOf = (path: string) =>
+    closeAct(path, {
+      board: session.board,
+      lecture,
+      me: session.me.id,
+      host: isHost,
+      mayBoard: may.board,
+    })
+
   function closeTab(path: string): void {
-    if (path === session.board && may.board && lecture === null) {
+    const act = crossOf(path)
+    if (act === 'lecture') {
+      endAsk = path
+      return
+    }
+    if (act === 'board') {
       session.send({ t: 'board:close' })
       tabs.show(null)
       return
     }
     tabs.close(path, session.board, session.lecture?.file ?? null)
+  }
+
+  /**
+   * The lecture whose tab the cross asked to close, waiting for an answer.
+   *
+   * Dropped by itself when that lecture is gone: someone else pressed "End",
+   * or the console switched decks. A question about a lecture that no longer
+   * runs would end the next one.
+   */
+  let endAsk = $state<string | null>(null)
+  $effect(() => {
+    if (endAsk !== null && (lecture === null || lecture.file !== endAsk || mode !== 'room')) {
+      endAsk = null
+    }
+  })
+
+  /*
+   * The question itself is a chunk of its own (components/lecture/
+   * EndLectureAsk.svelte), memoised like the console: one press in a hundred
+   * rooms must not put its plate and words into every room's first transfer.
+   */
+  let endAskChunk: Promise<typeof import('@/components/lecture/EndLectureAsk.svelte').default> | null = null
+  const endLectureAsk = () =>
+    (endAskChunk ??= loadLocalizedFeature(() => import('@/components/lecture/EndLectureAsk.svelte').then((m) => m.default)))
+
+  /**
+   * "Yes": end the lecture, then remove its document.
+   *
+   * Two frames in this order. For the presenter `board:close` alone would end
+   * it (control.ts · setBoard), but a host who is not presenting is refused
+   * `board:close` while the lecture runs (`lectureInTheWay`); the control
+   * socket dispatches in order, so the stop has landed before the close is
+   * read.
+   *
+   * Never into the offline queue — the same argument as the lecture bar's
+   * "End" (LectureView · `askStop`): a stop that arrives half a minute later,
+   * when the Wi-Fi returns, erases the ink in the middle of the next slide.
+   * Offline the button is disabled and the dialog says why; this check
+   * covers the frame in which the socket closes under the press, and leaves
+   * the question open for when the connection is back.
+   */
+  function endAndClose(): void {
+    if (endAsk === null || !session.connected) return
+    endAsk = null
+    session.send({ t: 'lecture:stop' })
+    session.send({ t: 'board:close' })
+    tabs.show(null)
   }
 
   /**
@@ -1940,6 +2001,18 @@
     if (mode !== 'room') return
     // While the palette is open, it handles the keys.
     if (paletteOpen) return
+    /*
+     * The "End the lecture?" question owns the keyboard: Escape answers "no",
+     * and nothing else reaches the room under it — Ctrl+2 would switch the tab
+     * the question is about.
+     */
+    if (endAsk !== null) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        endAsk = null
+      }
+      return
+    }
 
     const mod = (event.metaKey || event.ctrlKey) && !event.altKey
     // Ctrl+` reaches the terminal from anywhere, including a focused cell.
@@ -2891,7 +2964,7 @@
           tabs={row}
           active={tabs.active}
           board={session.board}
-          mayBoard={may.board}
+          actOf={crossOf}
           {lead}
           {orphaned}
           following={readerFollowing}
@@ -3552,6 +3625,19 @@
     -->
     <p class="shrink-0 border-t border-line px-4 py-2 text-2xs text-muted"> {tr('room.ui.934')} </p>
   </div>
+{/if}
+
+<!-- "End the lecture?" — asked by the cross on a running lecture's tab (`closeTab`). -->
+{#if endAsk !== null && lecture !== null && mode === 'room'}
+  {#await endLectureAsk() then EndLectureAsk}
+    <EndLectureAsk
+      {leading}
+      byName={lecture.byName}
+      connected={session.connected}
+      onyes={endAndClose}
+      onno={() => (endAsk = null)}
+    />
+  {/await}
 {/if}
 
 <!--

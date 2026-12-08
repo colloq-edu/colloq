@@ -11,6 +11,7 @@ import { adminMessages } from '../shared/locales/admin'
 import { serverMessages } from '../shared/locales/server'
 import { activityMessages } from '../shared/locales/activity'
 import { competitionsMessages } from '../shared/locales/competitions'
+import { quizzesMessages } from '../shared/locales/quizzes'
 import { collectEntryMessages, collectClientKeys } from './scripts/entry-messages'
 import { PRELOAD_MANIFEST, type PreloadManifest } from './scripts/preload-manifest'
 import { isPlotlyModulePath } from '../shared/plotly'
@@ -77,6 +78,8 @@ function screenLanguage(): Plugin {
     server: serverMessages,
     activity: activityMessages,
     competitions: competitionsMessages,
+    // The quiz pages' own words (lib/messages/quizzes-*.ts): the phone and the projector.
+    quizzes: quizzesMessages,
   }
   /*
    * Server keys are trimmed across the whole browser, independently of the
@@ -517,6 +520,8 @@ export default defineConfig({
       // The open file's document is the server's fourth socket, and forgetting
       // it here means an editor that "connects" on the test bench all day long.
       '/file': { target: API_TARGET, ws: true },
+      // A quiz run's live wire: the players' phones and the projector.
+      '/quiz': { target: API_TARGET, ws: true },
     },
   },
   build: {

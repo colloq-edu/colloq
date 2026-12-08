@@ -287,6 +287,43 @@ export function contestRoutePath(route: ContestRoute): string {
   return `${base}/${route.view}`
 }
 
+/*
+ * Quizzes: `/q` — the PIN entry, `/q/<PIN>` — the same screen with the PIN
+ * already in (the QR code on the projector leads here), `/q/host/<runId>` —
+ * the projector the teacher drives (docs/architecture/quizzes.md · §7).
+ *
+ * The PIN is six digits that never start with 0, spelled out here rather than
+ * imported: shared/quizzes.ts is the whole quiz vocabulary, and routes.ts sits
+ * in the entry chunk of every room. A test keeps the two spellings in step
+ * (tests/quizzes-live-routes.test.mts).
+ *
+ * Six digits that are not a PIN (`/q/012345`) still open the entry screen,
+ * with empty boxes: a mistyped link from a chat is a person who wants to play,
+ * and dropping them on the teacher's sign-in would say nothing useful.
+ *
+ * `host` is a word no PIN can be, so the projector and the phone share the
+ * segment without a lookup.
+ */
+const QUIZ_PATH = /^\/q(?:\/(\d{6})|\/host\/([A-Za-z0-9_-]{1,64}))?\/?$/
+export const QUIZ_PIN_RE = /^[1-9]\d{5}$/
+
+/** Which quiz screen is open: a player's phone or the host's projector. */
+export type QuizRoute = { view: 'play'; pin: string | null } | { view: 'host'; runId: string }
+
+/** A quiz page, or null when the address is not one. */
+export function readQuizRoute(path: string): QuizRoute | null {
+  const match = QUIZ_PATH.exec(path)
+  if (!match) return null
+  if (match[2] !== undefined) return { view: 'host', runId: match[2] }
+  const pin = match[1] ?? null
+  return { view: 'play', pin: pin !== null && QUIZ_PIN_RE.test(pin) ? pin : null }
+}
+
+/** The player's address for a PIN — the parse above read backwards. */
+export function quizPlayPath(pin: string | null): string {
+  return pin !== null && QUIZ_PIN_RE.test(pin) ? `/q/${pin}` : '/q'
+}
+
 /** The teacher panel: it parses its own sub-addresses itself. */
 export function isAdminPath(path: string): boolean {
   return path === '/admin' || path.startsWith('/admin/')

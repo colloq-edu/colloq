@@ -13,6 +13,10 @@
   const loadCompetitions = () => import('@/admin/screens/Competitions.svelte')
   const loadContests = () => import('@/admin/screens/Contests.svelte')
   import { readContestRoute } from '@/admin/contests'
+  const loadQuizzes = () => import('@/admin/screens/Quizzes.svelte')
+  const loadQuizEditor = () => import('@/admin/screens/QuizEditor.svelte')
+  const loadQuizResults = () => import('@/admin/screens/QuizResults.svelte')
+  import { readQuizRoute } from '@/admin/quizzes'
   const loadPublish = () => import('@/admin/screens/Publish.svelte')
   const loadTeachers = () => import('@/admin/screens/Teachers.svelte')
   const loadResourcesTab = () => import('@/admin/screens/ResourcesTab.svelte')
@@ -98,16 +102,18 @@
                 ? 'competitions'
                 : path.startsWith('/admin/contests')
                   ? 'contests'
-                  : path.startsWith('/admin/courses')
-                    ? 'courses'
-                    : 'seminars',
+                  : path.startsWith('/admin/quizzes')
+                    ? 'quizzes'
+                    : path.startsWith('/admin/courses')
+                      ? 'courses'
+                      : 'seminars',
   )
   /**
    * The tab's own list is the open screen: it counts itself for the rail. A
    * single competition or course, or a class page opened from a course, is
    * not — and the rail asks for that number on its own (AdminShell).
    */
-  const LIST_PATHS = new Set(['/admin', '/admin/courses', '/admin/competitions', '/admin/contests', '/admin/environments', '/admin/teachers'])
+  const LIST_PATHS = new Set(['/admin', '/admin/courses', '/admin/competitions', '/admin/contests', '/admin/quizzes', '/admin/environments', '/admin/teachers'])
   const listShown = $derived(LIST_PATHS.has(path.replace(/\/+$/, '') || '/admin'))
 
   /*
@@ -137,6 +143,16 @@
    * returned to between two uploads of its tests.
    */
   const contestRoute = $derived(readContestRoute(path.replace(/\/+$/, '')))
+  /*
+   * A quiz, its editor and the results of one of its runs are addresses too
+   * (admin/quizzes.ts · readQuizRoute): the results are sent to a colleague,
+   * the editor is returned to between two lectures. The editor takes the
+   * whole window — three columns and a navy bar of its own (Paper Q2) — so
+   * it is drawn outside the shell, without the rail; the list and the
+   * results stay inside it.
+   */
+  const quizRoute = $derived(readQuizRoute(path))
+  const quizEditing = $derived(quizRoute?.screen === 'editor' ? quizRoute.id : null)
   /* Publishing is an address too: it is the screen where a decision is made. */
   const publishing = $derived(/^\/admin\/publish\/([A-Za-z0-9_-]{1,64})/.exec(path)?.[1] ?? null)
   /* A machine that runs submissions is a page under Resources (admin/runners.ts · machinePagePath). */
@@ -341,6 +357,14 @@
   <Splash />
 {:else if !adminAuth.me}
   <SignInScreen />
+{:else if quizEditing}
+  {#key quizEditing}
+    <Lazy load={loadQuizEditor}>
+      {#snippet children(QuizEditor)}
+    <QuizEditor id={quizEditing} question={query.get('q')} check={query.has('check')} {navigate} />
+      {/snippet}
+    </Lazy>
+  {/key}
 {:else}
   <AdminShell {tab} {listShown} {navigate}>
     {#if publishing}
@@ -397,6 +421,22 @@
       />
         {/snippet}
       </Lazy>
+    {:else if tab === 'quizzes'}
+      {#if quizRoute?.screen === 'results'}
+        {#key quizRoute.runId}
+          <Lazy load={loadQuizResults}>
+            {#snippet children(QuizResults)}
+          <QuizResults quizId={quizRoute.id} runId={quizRoute.runId} {navigate} />
+            {/snippet}
+          </Lazy>
+        {/key}
+      {:else}
+        <Lazy load={loadQuizzes}>
+          {#snippet children(Quizzes)}
+        <Quizzes {navigate} />
+          {/snippet}
+        </Lazy>
+      {/if}
     {:else if tab === 'environments'}
       <Lazy load={loadEnvironments}>
         {#snippet children(Environments)}

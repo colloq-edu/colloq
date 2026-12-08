@@ -170,6 +170,51 @@ export function reordered(
     : [...rest.slice(0, at + 1), dragged, ...rest.slice(at + 1)]
 }
 
+/**
+ * What the cross on a tab does.
+ *
+ *   • `local` — the tab leaves this person's own row. A shared document they
+ *     may not remove stays pinned, and they only move away from it.
+ *   • `board` — the document on the shared screen, for whoever may remove
+ *     it: it goes for the whole room.
+ *   • `lecture` — the same document while a lecture runs over it, for
+ *     whoever may end that lecture. The room asks first, then ends the
+ *     lecture and removes the document in one answer.
+ *
+ * The third answer used to be `local`: the cross on a running lecture only
+ * moved the presenter away, the tab stayed, and closing it took "End" in the
+ * lecture bar plus a second press of the cross. It asks rather than acts,
+ * because `lecture:stop` erases the ink of every page with no history, and a
+ * click that missed the neighbouring tab must not cost a class of
+ * annotation.
+ *
+ * Who may end it is the server's rule for `lecture:stop` (control.ts): the
+ * `board` right, and either the host role or the console in hand. The cross
+ * offers no more than the server would accept.
+ */
+export type CloseAct = 'local' | 'board' | 'lecture'
+
+export interface CloseFacts {
+  /** The document on the shared screen. */
+  board: string | null
+  /** The running lecture, if any: its document and who presents it. */
+  lecture: { file: string; by: string } | null
+  /** This person's participantId. */
+  me: string
+  host: boolean
+  /** The `board` rule as it applies to this person right now. */
+  mayBoard: boolean
+}
+
+export function closeAct(path: string, facts: CloseFacts): CloseAct {
+  const { board, lecture, mayBoard } = facts
+  if (lecture !== null) {
+    if (path !== lecture.file) return 'local'
+    return mayBoard && (facts.host || lecture.by === facts.me) ? 'lecture' : 'local'
+  }
+  return path === board && mayBoard ? 'board' : 'local'
+}
+
 export class Tabs {
   /** Paths this person opened, in the order they were opened. */
   mine = $state<string[]>([])

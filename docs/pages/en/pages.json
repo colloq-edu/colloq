@@ -55,6 +55,12 @@
     "description": "Algorithmic problems with tests: judged code, verdicts and an ICPC or IOI leaderboard."
   },
   {
+    "slug": "quizzes",
+    "group": "teach",
+    "title": "Quizzes",
+    "description": "Timed questions for the whole hall: join by PIN or QR code, answers from phones, results as CSV and Excel."
+  },
+  {
     "slug": "lectures",
     "group": "teach",
     "title": "Lecture, projection and console",
