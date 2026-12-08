@@ -1,6 +1,7 @@
 <!--
   P1 · the lobby on the projector: where to go and what to type, huge — the
-  address, the PIN in 150 px mono, the QR code with the PIN already in it — and
+  address, the PIN in 150 px mono, the QR code with the PIN already in it (a
+  click on it copies that link, for a chat with the group) — and
   the names arriving, the newest first and outlined, so a student can see
   «I'm in» without asking. A click on a name asks, then removes it: the hall
   reads every name, and the teacher is the one who keeps it decent.
@@ -9,6 +10,7 @@
   import { tr } from '@shared/i18n'
   import { pinSpaced } from '@shared/quizzes'
   import type { Snippet } from 'svelte'
+  import { copyText } from '@/lib/clipboard'
   import QrCode from '../QrCode.svelte'
   import { lobbyChips, qrTarget, shortUrl } from './host'
 
@@ -35,6 +37,27 @@
    */
   const limit = $derived(Math.max(6, Math.floor((height - 560) / 54) * 6 - 1))
   const chips = $derived(lobbyChips(names ?? [], limit))
+
+  /** The link in the QR code: the address with the PIN, so whoever opens it skips typing the PIN. */
+  const link = $derived(pin ? qrTarget(joinUrl, pin) : '')
+  /** What the last click on the code did; the caption under it says so for a while. */
+  let copied = $state<'yes' | 'no' | null>(null)
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined
+  $effect(() => () => clearTimeout(copiedTimer))
+
+  async function copyLink(event: MouseEvent): Promise<void> {
+    // Space drives the quiz: a focused button would take the press as a click too.
+    ;(event.currentTarget as HTMLElement).blur()
+    clearTimeout(copiedTimer)
+    try {
+      await copyText(link)
+      copied = 'yes'
+    } catch {
+      // A closed clipboard (plain http on another host): the caption shows the link to copy by hand.
+      copied = 'no'
+    }
+    copiedTimer = setTimeout(() => (copied = null), copied === 'yes' ? 2000 : 10000)
+  }
 </script>
 
 <div class="flex h-full flex-col px-16 pb-10 pt-12">
@@ -61,9 +84,22 @@
       {/if}
     </div>
     {#if pin}
-      <div class="flex shrink-0 flex-col items-center gap-[14px]">
-        <QrCode text={qrTarget(joinUrl, pin)} label={tr('quiz.host.qrLabel', { url: qrTarget(joinUrl, pin) })} class="size-[290px]" />
-        <span class="text-[15px] leading-[18px] text-muted">{tr('quiz.host.camera')}</span>
+      <div class="flex w-[290px] shrink-0 flex-col items-center gap-[14px]">
+        <button
+          type="button"
+          class="block cursor-copy focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/50"
+          title={tr('quiz.host.copyLink')}
+          aria-label={tr('quiz.host.copyLinkLabel', { url: link })}
+          onclick={(event) => void copyLink(event)}
+        >
+          <QrCode text={link} label={tr('quiz.host.qrLabel', { url: link })} class="block size-[290px]" />
+        </button>
+        <span
+          class="break-all text-center text-[15px] leading-[18px] {copied === 'yes' ? 'font-bold text-positive' : copied === 'no' ? 'select-all text-ink' : 'text-muted'}"
+          role="status"
+        >
+          {copied === 'yes' ? tr('quiz.host.linkCopied') : copied === 'no' ? tr('quiz.host.copyByHand', { url: link }) : tr('quiz.host.camera')}
+        </span>
       </div>
     {/if}
   </section>

@@ -12,7 +12,7 @@
 |---|---|
 | A module of its own (`server/src/quizzes/`), beside contests and competitions | A quiz shares nothing with judging; it shares the panel's scope rule and the export manners |
 | Players are **per run, by name**, with no account and no key | A quiz is joined in ten seconds from a phone in a lecture hall; a returning identity buys nothing here. Reconnection rides on a token kept in the phone's localStorage |
-| **PIN of six digits**, unique among the runs that live; QR = `<public url>/q/<PIN>` | The PIN is what is read off the projector; the QR is for those who would rather not type. A PIN dies with its run |
+| **PIN of six digits**, unique among the runs that live; QR = `<public url>/q/<PIN>` | The PIN is what is read off the projector; the QR is for those who would rather not type. A click on the lobby's QR copies the same link, for a group chat. A PIN dies with its run |
 | A run **freezes a copy** of the questions when it starts | The teacher may edit the quiz while a class plays it, and the results of a run must keep meaning what was asked |
 | The **server owns time**: it opens and closes each question, measures each answer from its own clock, and closes early once everyone answered | A phone's clock is not evidence; latency costs a player tens of milliseconds, not the question |
 | One WebSocket per screen, `/quiz/<runId>`; every change sends each socket **its own view** of the phase | Thirty to a few hundred sockets, a handful of changes per question: whole views are cheaper to get right than deltas |

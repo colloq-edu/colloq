@@ -74,7 +74,9 @@
     </span>
   </div>
 
-  <ol class="min-h-0 flex-1" aria-label={tr('admin.quizzes.list.head')}>
+  <!-- The list scrolls inside the column: without it a long quiz spills past the
+       column's height and the add button below is drawn over the rows. -->
+  <ol class="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={tr('admin.quizzes.list.head')}>
     {#each questions as question, index (question.id)}
       {@const on = question.id === selected}
       {@const wrong = problems[question.id] ?? []}
