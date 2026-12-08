@@ -13,6 +13,13 @@ tags the release. Do not edit it by hand in feature pull requests; see
 [RELEASING.md](RELEASING.md) for the release flow. The 0.1.0 section below was
 written by hand before that.
 
+## [0.32.1](https://github.com/colloq-edu/colloq/compare/v0.32.0...v0.32.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **admin:** the menu no longer collapses after a quiz screen was opened ([#77](https://github.com/colloq-edu/colloq/issues/77)) ([e4c155f](https://github.com/colloq-edu/colloq/commit/e4c155fe6882f101788de8d4084617c817b7bf63))
+
 ## [0.32.0](https://github.com/colloq-edu/colloq/compare/v0.31.0...v0.32.0) (2026-12-08)
 
 
