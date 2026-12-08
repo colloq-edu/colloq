@@ -593,7 +593,13 @@ function viewFor(live: Live, snap: Snapshot, sock: QuizSocket): QuizView {
         facts: snap.facts!,
         mine:
           mine && row
-            ? { ...mine, right: row.right, answered: row.answered, averageMs: row.answered > 0 ? Math.round(row.answeredMs / row.answered) : null }
+            ? {
+                ...mine,
+                right: row.right,
+                answered: row.answered,
+                averageMs: row.answered > 0 ? Math.round(row.answeredMs / row.answered) : null,
+                scored: run.questions.slice(0, Math.min(index, run.questions.length - 1) + 1).filter((q) => q.kind !== 'poll').length,
+              }
             : null,
         history: viewer.host ? null : historyOf(run.questions, live.book, viewer.playerId, index),
       }

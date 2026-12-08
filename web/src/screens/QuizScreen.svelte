@@ -21,6 +21,8 @@
   of a new game must not open last week's seat.
 -->
 <script lang="ts">
+  // The quiz screens' utilities live in their own sheet, not in every room's (tailwind.config.js · quizSources).
+  import '@/quizzes.css'
   import { tr } from '@shared/i18n'
   import type { QuizAnswer } from '@shared/quizzes'
   import type { QuizJoined, QuizRunEntry } from '@shared/quizzes-api'
@@ -313,7 +315,7 @@
       <TopStrip index={view.index} {total} {name} score={live.memory.score} window={null} now={clock.now} />
       <Board {view} {total} playerId={live.me?.playerId ?? session.playerId} />
     {:else if view.phase === 'final'}
-      <Final {view} title={live.header?.title ?? ''} {total} prompts={live.memory.prompts} onagain={again} />
+      <Final {view} title={live.header?.title ?? ''} prompts={live.memory.prompts} onagain={again} />
     {/if}
   </main>
 {/if}

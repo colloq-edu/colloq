@@ -391,6 +391,7 @@ test('a whole run: lobby, reading, open, early close, reveal, board, removal, th
   assert.equal(final.rows[0].name, 'Алиса')
   assert.equal(final.mine!.right, 2)
   assert.equal(final.mine!.answered, 3)
+  assert.equal(final.mine!.scored, 2, 'the phone counts right answers out of the questions that have one, the poll aside')
   assert.equal(final.mine!.streak, 2, 'the poll broke or extended the streak')
   assert.deepEqual(final.history!.map((h) => h.correct), [true, true, null])
   assert.deepEqual(final.history!.map((h) => h.answered), [true, true, true], 'a poll answer counted as no answer')

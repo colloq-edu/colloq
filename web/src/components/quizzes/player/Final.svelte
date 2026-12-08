@@ -16,13 +16,12 @@
   interface Props {
     view: Extract<QuizView, { phase: 'final' }>
     title: string
-    total: number
     prompts: Record<number, string>
     /** «Новая игра»: back to an empty PIN form. */
     onagain?: () => void
   }
 
-  let { view, title, total, prompts, onagain }: Props = $props()
+  let { view, title, prompts, onagain }: Props = $props()
 
   /** The rows S6 shows before «Показать ещё». */
   const FOLD = 8
@@ -69,7 +68,7 @@
         <span class="text-[13px] leading-4 text-muted">{tr('quiz.final.points', { count: mine.score })}</span>
       </div>
       <div class="flex grow basis-0 flex-col gap-1">
-        <span class="font-mono text-[24px] font-bold leading-[30px] text-ink">{mine.right}<span class="text-faint">/{total}</span></span>
+        <span class="font-mono text-[24px] font-bold leading-[30px] text-ink">{mine.right}<span class="text-faint">/{mine.scored}</span></span>
         <span class="text-[13px] leading-4 text-muted">{tr('quiz.final.right')}</span>
       </div>
       <div class="flex grow basis-0 flex-col gap-1">

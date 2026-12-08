@@ -156,7 +156,12 @@ export type QuizView =
       phase: 'final'
       rows: QuizBoardRow[]
       facts: QuizFacts
-      mine: (QuizMine & { right: number; answered: number; averageMs: number | null }) | null
+      /**
+       * `scored` — how many of the questions asked had a right answer (polls
+       * have none): the phone's «верно 6/6» is out of these, not of every
+       * question.
+       */
+      mine: (QuizMine & { right: number; answered: number; averageMs: number | null; scored: number }) | null
       /** The player's per-question outcomes, for S6. */
       history: { index: number; answered: boolean; correct: boolean | null; points: number }[] | null
     }

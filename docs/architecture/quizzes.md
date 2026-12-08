@@ -184,3 +184,5 @@ One denominator everywhere — the projector's facts, R1, the «Вопросы»
 | `/admin/quizzes/<id>/runs/<runId>` | the results and the downloads | R1 |
 
 Shared rendering lives in `web/src/components/quizzes/`: `QuizText` (text with `$…$` and `` `…` ``), `QuizMedia` (chart SVG, code, formula, picture), `QuizChart`, `QrCode`, `OptionLetter`.
+
+The phone and the projector are two chunks behind `/q`, with a word catalog of their own (area `quizzes`); none of it is in the room. The same goes for styles: the quiz files are left out of `index.css`, which every cold room downloads (`tests/browser/room-loading.spec.ts` holds it to 400 KiB). Their utilities are built into `web/src/quizzes.css` from the same theme, by `web/tailwind.quizzes.config.js`. Each of the five entry screens imports that sheet, and `tests/quizzes-css.test.mts` keeps the source list and the imports in step.
