@@ -13,6 +13,13 @@ tags the release. Do not edit it by hand in feature pull requests; see
 [RELEASING.md](RELEASING.md) for the release flow. The 0.1.0 section below was
 written by hand before that.
 
+## [0.32.0](https://github.com/colloq-edu/colloq/compare/v0.31.0...v0.32.0) (2026-12-08)
+
+
+### Features
+
+* quizzes — timed questions for a whole hall, joined by PIN or QR ([#75](https://github.com/colloq-edu/colloq/issues/75)) ([47c2b8b](https://github.com/colloq-edu/colloq/commit/47c2b8be0e596473ea91287a4b5d671040c9cd4a))
+
 ## [0.31.0](https://github.com/colloq-edu/colloq/compare/v0.30.2...v0.31.0) (2026-11-11)
 
 
