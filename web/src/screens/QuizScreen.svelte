@@ -21,8 +21,6 @@
   of a new game must not open last week's seat.
 -->
 <script lang="ts">
-  // The quiz screens' utilities live in their own sheet, not in every room's (tailwind.config.js · quizSources).
-  import '@/quizzes.css'
   import { tr } from '@shared/i18n'
   import type { QuizAnswer } from '@shared/quizzes'
   import type { QuizJoined, QuizRunEntry } from '@shared/quizzes-api'

@@ -14,8 +14,6 @@
   own, without the rail.
 -->
 <script lang="ts">
-  // The quiz screens' utilities live in their own sheet, not in every room's (tailwind.config.js · quizSources).
-  import '@/quizzes.css'
   import { formatNumber, tr } from '@shared/i18n'
   import { onMount } from 'svelte'
   import { pinSpaced } from '@shared/quizzes'
