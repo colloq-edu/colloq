@@ -13,6 +13,18 @@ tags the release. Do not edit it by hand in feature pull requests; see
 [RELEASING.md](RELEASING.md) for the release flow. The 0.1.0 section below was
 written by hand before that.
 
+## [0.33.0](https://github.com/colloq-edu/colloq/compare/v0.32.1...v0.33.0) (2026-12-08)
+
+
+### Features
+
+* **quizzes:** a click on the lobby QR code copies the join link with the PIN ([#79](https://github.com/colloq-edu/colloq/issues/79)) ([7c65816](https://github.com/colloq-edu/colloq/commit/7c658165f39b69830001bc460058abd06cdc6062))
+
+
+### Bug Fixes
+
+* **admin:** a long quiz's question list no longer runs under the add button ([7c65816](https://github.com/colloq-edu/colloq/commit/7c658165f39b69830001bc460058abd06cdc6062))
+
 ## [0.32.1](https://github.com/colloq-edu/colloq/compare/v0.32.0...v0.32.1) (2026-12-08)
 
 
