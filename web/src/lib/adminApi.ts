@@ -73,6 +73,7 @@ import type {
 } from '@shared/competitions-api'
 import type { CompetitionGpuSettingsInput, CompetitionSettings, CompetitionSettingsInput } from '@shared/competitions-settings'
 import type { ContestGroup } from '@shared/contests'
+import type { AdminMcpConfigResponse } from '@shared/mcp'
 import type {
   AdminQuestion,
   AdminQuestions,
@@ -775,6 +776,12 @@ export const adminApi = {
       submissionId,
     )}/file/${encodeURIComponent(name)}`,
 
+  /** Download the answer file of a direct file-submission competition. */
+  submissionAnswerUrl: (id: string, submissionId: string) =>
+    `${BASE}/competitions/${encodeURIComponent(id)}/submissions/${encodeURIComponent(
+      submissionId,
+    )}/answer`,
+
   /** "Run again": the same notebook, a new container, from scratch. */
   rerunSubmission: (id: string, submissionId: string) =>
     request<{ submissionId: string }>(
@@ -1283,4 +1290,6 @@ export const adminApi = {
    * revoke it.
    */
   rotateSetupToken: () => request<{ token: string }>('/setup-token/rotate', { method: 'POST' }),
+
+  mcpConfig: () => request<AdminMcpConfigResponse>('/mcp/config'),
 }

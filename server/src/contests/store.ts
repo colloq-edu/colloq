@@ -27,6 +27,7 @@ import { createHash, randomInt } from 'node:crypto'
 import { tr } from '@shared/i18n'
 import { db } from '../db.js'
 import './schema.js'
+import '../trainers/schema.js'
 import { BOOT, createEntrant, renameEntrant } from '../competitions/store.js'
 import { LIMITS as COMPETITION_LIMITS, entrantNameKey, type MintedEntrant } from '@shared/competitions'
 import {
@@ -788,6 +789,9 @@ const selectStillHeld = db.prepare(`
   UNION ALL SELECT 1 FROM competitions WHERE baseline_entrant_id = @e
   UNION ALL SELECT 1 FROM contest_entrants WHERE entrant_id = @e
   UNION ALL SELECT 1 FROM contest_submissions WHERE entrant_id = @e
+  UNION ALL SELECT 1 FROM trainer_sessions WHERE entrant_id = @e
+  UNION ALL SELECT 1 FROM trainer_item_states WHERE entrant_id = @e
+  UNION ALL SELECT 1 FROM trainer_attempts WHERE entrant_id = @e
   LIMIT 1
 `)
 const deleteEntrantIdentity = db.prepare('DELETE FROM entrants WHERE id = ?')

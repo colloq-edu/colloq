@@ -285,14 +285,15 @@ export class FakeCompetitionRunner implements CompetitionRunner {
 
   async score(request: ScoreRequest): Promise<ScoreOutcome> {
     const started = Date.now()
-    const answer = readFile(path.join(request.submissionDir, SUBMISSION_FILE))
+    const target = request.submissionFile ?? SUBMISSION_FILE
+    const answer = readFile(path.join(request.submissionDir, target))
     if (!answer) {
       return {
         status: 'metric_error',
         public: null,
         private: null,
         message: null,
-        teacherOnly: 'fake runner: no submission.csv to score',
+        teacherOnly: `fake runner: no ${target} to score`,
         wall: Date.now() - started,
         diagnostics: { exit: 1, oomKilled: false, backend: this.backend },
       }
@@ -308,6 +309,16 @@ export class FakeCompetitionRunner implements CompetitionRunner {
         }
       } catch {
         /* garbage in the directive does not bring down the stand's queue */
+      }
+    } else if (target.toLowerCase().endsWith('.json') && answer.length <= 256 * 1024) {
+      try {
+        const parsed: unknown = JSON.parse(answer.toString('utf8'))
+        const embedded = (parsed as { _colloqTest?: unknown } | null)?._colloqTest
+        if (embedded && typeof embedded === 'object' && !Array.isArray(embedded)) {
+          asked = embedded as Record<string, unknown>
+        }
+      } catch {
+        /* invalid json is left to intake or scorer */
       }
     }
     const held = await this.hold(request.container, asked, request.signal)

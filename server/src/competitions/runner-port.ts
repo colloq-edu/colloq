@@ -258,13 +258,17 @@ export interface ScoreRequest {
   competition: ScoreCompetition
   submissionId: string
   container: string
-  /** The closed half: solution.csv and the metric code. Only here, and only `:ro`. */
+  /** The closed half: solution.csv (or another answer file) and the metric code. Only here, and only `:ro`. */
   secretDir: string
+  /** File name of the answer key inside `secretDir` (defaults to `'solution.csv'`). */
+  solutionFile?: string
   /**
    * A directory with one copy of the answer. Neither the participant's notebook
    * nor its output.
    */
   submissionDir: string
+  /** File name of the submitted answer inside `submissionDir` (defaults to `'submission.csv'`). */
+  submissionFile?: string
   /** Where the metric writes its single json. */
   outDir: string
   limits: StepLimits

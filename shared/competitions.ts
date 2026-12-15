@@ -88,6 +88,63 @@ export type OutputPolicy = 'brief' | 'full'
 
 export const OUTPUT_POLICIES: readonly OutputPolicy[] = ['brief', 'full']
 
+/**
+ * What participants send: a Jupyter notebook executed from scratch on the
+ * server, or a pre-computed answer file (`.csv`, `.json`, `.txt`, `.zip`, …)
+ * passed directly to the teacher's metric. Absent means `'notebook'`.
+ */
+export type SubmissionKind = 'notebook' | 'file'
+
+export const SUBMISSION_KINDS: readonly SubmissionKind[] = ['notebook', 'file']
+
+export const DEFAULT_ANSWER_FILE = 'submission.csv'
+export const DEFAULT_SOLUTION_FILE = 'solution.csv'
+
+const ANSWER_FILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,102}\.([A-Za-z0-9]{1,16})$/
+const BARE_EXTENSION_PATTERN = /^\.([A-Za-z0-9]{1,16})$/
+
+/** Whether the competition takes ready answer files instead of running notebooks. */
+export function isFileCompetition(c: Pick<Competition, 'submissionKind'>): boolean {
+  return c.submissionKind === 'file'
+}
+
+/** Canonical answer file name (`submission.csv`, `predictions.json`, `masks.zip`). */
+export function competitionAnswerFile(c: Pick<Competition, 'answerFile'>): string {
+  return c.answerFile || DEFAULT_ANSWER_FILE
+}
+
+/** Expected lowercase extension with leading dot (`.csv`, `.json`, `.zip`). */
+export function answerExtension(c: Pick<Competition, 'answerFile'>): string {
+  const name = competitionAnswerFile(c)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot).toLowerCase() : '.csv'
+}
+
+/** Whether the competition's expected answer file is a `.csv` table. */
+export function isCsvAnswer(c: Pick<Competition, 'answerFile'>): boolean {
+  return answerExtension(c) === '.csv'
+}
+
+/**
+ * Normalize and validate a teacher-entered answer file name for `'file'` mode.
+ *
+ * Accepts either a full safe file name (`submission.csv`, `predictions.json`,
+ * `masks.zip`) or a bare dotted extension (`.json` → `submission.json`).
+ * Refuses `.ipynb` (notebooks belong to `'notebook'` mode), path segments,
+ * `..`, and names without an extension.
+ */
+export function parseAnswerFile(raw: string): string | null {
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed || trimmed.includes('..')) return null
+  const bare = BARE_EXTENSION_PATTERN.exec(trimmed)
+  const candidate = bare ? `submission.${bare[1].toLowerCase()}` : trimmed
+  const match = ANSWER_FILE_PATTERN.exec(candidate)
+  if (!match) return null
+  const ext = match[1].toLowerCase()
+  if (ext === 'ipynb') return null
+  return `${candidate.slice(0, candidate.length - match[1].length)}${ext}`
+}
+
 /** The teacher's metric: the name in the column header, the direction and the `score` code itself. */
 export interface CompetitionMetric {
   /** A short name — substituted into "FINAL {metric}". */
@@ -164,6 +221,10 @@ export interface Competition {
    * always did.
    */
   lateSubmissions?: boolean
+  /** What participants upload; absent or `'notebook'` — a notebook run from scratch. */
+  submissionKind?: SubmissionKind
+  /** Canonical answer file name and extension (`submission.csv`, `predictions.json`, `masks.zip`). */
+  answerFile?: string
   /** What a participant sees of a run on the hidden test; absent means `brief`. */
   outputPolicy?: OutputPolicy
   /** When the private leaderboard was opened (by itself or by hand); null — still closed. */
@@ -636,6 +697,17 @@ export const SUBMISSION_STAGES: readonly SubmissionStage[] = [
   'check',
   'score',
 ]
+
+/** The stages of a direct file submission: no packages and no notebook container. */
+export const FILE_SUBMISSION_STAGES: readonly SubmissionStage[] = [
+  'accepted',
+  'queue',
+  'score',
+]
+
+export function stagesForCompetition(c: Pick<Competition, 'submissionKind'>): readonly SubmissionStage[] {
+  return isFileCompetition(c) ? FILE_SUBMISSION_STAGES : SUBMISSION_STAGES
+}
 
 /** Passed · going on now · not reached yet. */
 export type StagePosition = 'done' | 'current' | 'ahead'

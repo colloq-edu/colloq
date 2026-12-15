@@ -972,4 +972,51 @@ export const commands: Command[] = [
       return broken.length ? 3 : 0
     },
   },
+
+  {
+    name: 'mcp',
+    group: 'tools',
+    summary: 'Start a local stdio MCP server for AI assistants',
+    usage: 'colloq mcp [--url <url>] [--key <token>] [--print-config]',
+    flags: [
+      {
+        name: 'url',
+        arg: 'url',
+        summary: 'Address of the Colloq server (defaults to the running local session or COLLOQ_URL)',
+      },
+      {
+        name: 'key',
+        arg: 'token',
+        summary: 'Teacher MCP token or personal sign-in link (defaults to local setup-token or COLLOQ_KEY)',
+      },
+      {
+        name: 'print-config',
+        summary: 'Print ready-to-paste MCP client JSON configuration and exit',
+      },
+    ],
+    destructive: false,
+    delegates:
+      'native: stdio MCP bridge — cli/mcp.mjs in the distribution, cli/src/mcp.ts through tsx from the sources',
+    examples: [
+      'colloq mcp',
+      'colloq mcp --print-config',
+      'colloq mcp --url https://class.example.org --key cmcp_...',
+    ],
+    notes:
+      'Speaks JSON-RPC 2.0 Model Context Protocol over stdin/stdout so Claude Desktop, Cursor, VS Code, and Antigravity can create and run classes, notebooks, quizzes, trainers, competitions, and contests, plus stream local files directly via localPath and saveToPath.',
+    async run(ctx) {
+      const entry = ctx.dist
+        ? [ctx.env.path('cli/mcp.mjs')]
+        : ['--import', 'tsx', ctx.env.path('cli/src/mcp.ts')]
+      const args = [...entry]
+      const url =
+        typeof ctx.values.url === 'string' && ctx.values.url.trim() ? ctx.values.url.trim() : null
+      const key =
+        typeof ctx.values.key === 'string' && ctx.values.key.trim() ? ctx.values.key.trim() : null
+      if (url) args.push('--url', url)
+      if (key) args.push('--key', key)
+      if (on(ctx, 'print-config')) args.push('--print-config')
+      return await ctx.sh.run('node', args)
+    },
+  },
 ]

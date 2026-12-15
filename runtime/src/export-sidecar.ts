@@ -4,7 +4,7 @@ import * as path from 'node:path'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-type Kind = 'notebook' | 'metric' | 'inventory' | 'resolve' | 'verify'
+type Kind = 'notebook' | 'metric' | 'inventory' | 'resolve' | 'verify' | 'trainer_student' | 'trainer_grade'
 type FileRecord = { name: string, bytes: number, sha256: string }
 type ExportOptions = { source: string, destination: string, token: string, kind?: Kind, maxBytes?: number }
 const MiB = 1024 * 1024
@@ -16,9 +16,12 @@ const caps: Record<Kind, Record<string, number>> = {
   inventory: { 'inventory.json': 8 * MiB },
   resolve: { 'resolved.json': MiB, 'progress.ndjson': MiB },
   verify: { 'verified.json': MiB, 'progress.ndjson': MiB },
+  trainer_student: { 'trainer-student.json': 16 * MiB },
+  trainer_grade: { 'trainer-grade.json': 4 * MiB },
 }
 const required: Record<Kind, string> = {
   notebook: 'run.json', metric: 'score.json', inventory: 'inventory.json', resolve: 'resolved.json', verify: 'verified.json',
+  trainer_student: 'trainer-student.json', trainer_grade: 'trainer-grade.json',
 }
 const wheelName = /^[A-Za-z0-9][A-Za-z0-9_.+!-]{0,230}\.whl$/
 
@@ -69,7 +72,8 @@ function listFiles(source: string, kind: Kind): Array<{ name: string, source: st
 }
 function aggregateCap(kind: Kind, targetBytes: number): number {
   if (kind === 'notebook') return Math.min(2 * targetBytes, 256 * MiB)
-  if (kind === 'metric') return Math.min(2 * targetBytes, 16 * MiB)
+  if (kind === 'metric' || kind === 'trainer_student') return Math.min(2 * targetBytes, 16 * MiB)
+  if (kind === 'trainer_grade') return Math.min(targetBytes, 4 * MiB)
   if (kind === 'resolve') return Math.min(targetBytes + 8 * MiB, MAX_TOTAL)
   return Math.min(targetBytes, 2 * MiB)
 }

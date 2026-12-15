@@ -27,9 +27,11 @@
     fileUrl: (name: string) => string
     /** The archive of every open file; absent — no button. */
     zipUrl?: string
+    fileMode?: boolean
+    answerExt?: string
   }
 
-  const { files, sealedFiles = [], fileUrl, zipUrl }: Props = $props()
+  const { files, sealedFiles = [], fileUrl, zipUrl, fileMode = false, answerExt = '.csv' }: Props = $props()
 
   const totalBytes = $derived(files.reduce((sum, file) => sum + file.bytes, 0))
 
@@ -47,7 +49,7 @@
         class="inline-flex min-h-9 items-center gap-2 bg-brand px-3.5 py-1.5 text-micro font-bold uppercase tracking-caps text-white hover:bg-brand-2"
         href={zipUrl}
         download
-        title={tr('competitions.p.zipNote')}
+        title={fileMode ? undefined : tr('competitions.p.zipNote')}
       >
         <svg width="14" height="14" viewBox="0 0 16 16" class="shrink-0" aria-hidden="true">
           <path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -79,7 +81,7 @@
                 download
                 title={file.name}
               >
-                <span class="text-muted">data/</span><span class="text-accent-text">{file.name}</span>
+                {#if !fileMode}<span class="text-muted">data/</span>{/if}<span class="text-accent-text">{file.name}</span>
               </a>
               {#if file.sealed}
                 <span class="shrink-0 border border-brand-2 px-1.5 text-micro font-black uppercase leading-4 tracking-label text-brand-2 dark:border-accent dark:text-accent">
@@ -116,13 +118,15 @@
       {/each}
     </div>
     <p class="text-micro leading-[18px] text-muted">
-      {[
-        tr('competitions.p.dataNote'),
-        zipUrl && files.length > 1 ? tr('competitions.p.zipNote') : '',
-        sealedFiles.length > 0 ? tr('competitions.p.sealedNotListed') : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      {fileMode
+        ? tr('competitions.p.dataNoteFile', { ext: answerExt })
+        : [
+            tr('competitions.p.dataNote'),
+            zipUrl && files.length > 1 ? tr('competitions.p.zipNote') : '',
+            sealedFiles.length > 0 ? tr('competitions.p.sealedNotListed') : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
     </p>
   {/if}
 </section>

@@ -26,6 +26,7 @@ import {
   countedSubmission,
   countsTowardDailyQuota,
   entrantBadge,
+  FILE_SUBMISSION_STAGES,
   hasScore,
   isTerminal,
   metricFailedNote,
@@ -328,9 +329,10 @@ export interface StageCell {
   word: string
 }
 
-/** The strip's five captions under a running submission (P2) — with their state colour. */
-export function stageStrip(state: SubmissionState, at: SubmissionStage): StageCell[] {
-  return SUBMISSION_STAGES.map((stage) => ({
+/** The strip's captions under a running submission (P2) — five for notebooks, three for direct files. */
+export function stageStrip(state: SubmissionState, at: SubmissionStage, fileMode = false): StageCell[] {
+  const list = fileMode ? FILE_SUBMISSION_STAGES : SUBMISSION_STAGES
+  return list.map((stage) => ({
     stage,
     position: stagePosition(state, at, stage),
     word: stageWord(stage),
@@ -344,13 +346,14 @@ export function stageStrip(state: SubmissionState, at: SubmissionStage): StageCe
  * their number is unknown (the notebook has not been opened yet), the strip
  * shows the stage, not zero. A zero under the word "RUNNING" reads as "stuck".
  */
-export function runProgress(live: Pick<SubmissionLive, 'stage' | 'cellsDone' | 'cellsTotal'>): number {
-  if (live.cellsTotal > 0) {
+export function runProgress(live: Pick<SubmissionLive, 'stage' | 'cellsDone' | 'cellsTotal'>, fileMode = false): number {
+  if (!fileMode && live.cellsTotal > 0) {
     const share = live.cellsDone / live.cellsTotal
     return clampPercent(5 + share * 90)
   }
-  const at = SUBMISSION_STAGES.indexOf(live.stage)
-  return clampPercent(((at + 1) / SUBMISSION_STAGES.length) * 100)
+  const list = fileMode ? FILE_SUBMISSION_STAGES : SUBMISSION_STAGES
+  const at = Math.max(0, list.indexOf(live.stage))
+  return clampPercent(((at + 1) / list.length) * 100)
 }
 
 function clampPercent(value: number): number {
@@ -510,6 +513,8 @@ export interface RowInput {
   now: number
   /** The phone layout (P4): shorter captions, no duration. */
   phone?: boolean
+  /** Direct file-submission competition (`submissionKind === 'file'`). */
+  fileMode?: boolean
 }
 
 /**
@@ -545,6 +550,16 @@ function outcomeWords(input: RowInput): RowWords {
   switch (submission.state) {
     case 'running': {
       const lines: string[] = []
+      if (input.fileMode) {
+        return {
+          title: file,
+          lines: [
+            input.phone
+              ? tr('competitions.p.scoringShort')
+              : [fileSize(submission.bytes), tr('competitions.p.scoringShort'), tr('competitions.p.sentAt', { time: clockOf(submission.acceptedAt) })].join(' · '),
+          ],
+        }
+      }
       if ((live?.stage ?? submission.stage) === 'dependencies') {
         return { title: file, lines: [tr('dependencies.installing')] }
       }
@@ -609,6 +624,7 @@ function outcomeWords(input: RowInput): RowWords {
       }
     case 'scored': {
       const parts = [stamp]
+      if (input.fileMode && submission.bytes > 0) parts.push(fileSize(submission.bytes))
       if (!input.phone) {
         parts.push(
           input.best

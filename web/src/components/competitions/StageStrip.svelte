@@ -18,10 +18,11 @@
   interface Props {
     state: SubmissionState
     stage: SubmissionStage
+    fileMode?: boolean
   }
 
-  const { state, stage }: Props = $props()
-  const cells = $derived(stageStrip(state, stage))
+  const { state, stage, fileMode = false }: Props = $props()
+  const cells = $derived(stageStrip(state, stage, fileMode))
 </script>
 
 <div class="flex flex-wrap items-center gap-2">

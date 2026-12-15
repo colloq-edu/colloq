@@ -23,6 +23,7 @@ test('backup-local.sh packs data/page-files with the other class files', () => {
   assert.ok(list, 'the list of packed paths moved; update this test')
   assert.match(list, /\bdata\/page-files\b/)
   assert.match(list, /\bdata\/blobs\b/)
+  assert.match(list, /\bdata\/trainers\b/)
 })
 
 test('restore.sh accepts data/page-files from an archive', () => {
@@ -33,6 +34,7 @@ test('restore.sh accepts data/page-files from an archive', () => {
   assert.ok(pattern, allowed)
   assert.ok(pattern[1].split('|').includes('page-files'), allowed)
   assert.ok(pattern[1].split('|').includes('blobs'), allowed)
+  assert.ok(pattern[1].split('|').includes('trainers'), allowed)
 })
 
 test('the notebooks’ tails are packed and let back in: snapshot plus tail is the notebook', () => {

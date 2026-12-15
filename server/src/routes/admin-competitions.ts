@@ -97,16 +97,21 @@ import {
   NOTEBOOK_FILE,
   SOLUTION_FILE,
   baselineDir,
+  baselineFileName,
+  clearBaseline,
   competitionsFs,
   dropOpenFile,
   dropSealedFile,
   dropSecretFile,
   ensureCompetition,
   holdOpenFile,
+  holdResultFile,
+  holdSubmittedAnswerFile,
   putBaseline,
   putOpenFile,
   putSealedFile,
   putSecretFile,
+  putSubmissionAnswerFile,
   putSubmissionNotebook,
   readBaseline,
   readOpenFile,
@@ -141,7 +146,7 @@ import { competitionDefaults, homeNotebooksAfter, homeNotebooksSetting, parseSet
 import { competitionGpuSliceMb, environmentNeedsGpu, gpuSettingsView, placesTaken, runnerCardsHere, runnerGpuDevices, runnerGpuPerDevice } from '../competitions/gpu.js'
 import { gpuDevices } from '../kernel/pool.js'
 import { HOST_RESERVE_MB } from '../kernel/resources.js'
-import { baseName, csvShape, csvUsageSplit, intakeNotebook, notebookCells } from '../competitions/intake.js'
+import { baseName, csvShape, csvUsageSplit, intakeAnswerFile, intakeNotebook, notebookCells } from '../competitions/intake.js'
 import {
   LIGHT_METRIC_ENVIRONMENT,
   cancelSubmission,
@@ -161,9 +166,13 @@ import { METRIC_WALL_SECONDS } from '../competitions/runner-port.js'
 import type { AdminErrorBody, AdminErrorReason } from '@shared/admin'
 import { SETTINGS_LIMITS, type CeilingSource, type CompetitionSettings } from '@shared/competitions-settings'
 import {
-  LIMITS,
+  answerExtension,
+  competitionAnswerFile,
   competitionPhase,
+  DEFAULT_ANSWER_FILE,
   entrantHandle,
+  isFileCompetition,
+  LIMITS,
   placesAmongPeople,
   placesByScore,
   publicRowCount,
@@ -319,11 +328,12 @@ function baselineEntrantOf(competition: Competition): string | null {
   return competition.baselineEntrantId ?? null
 }
 
-/** The sample notebook file on disk: its bytes and when it was put there. */
-function baselineFile(id: string): { bytes: number; uploadedAt: number } | null {
+/** The sample notebook (or sample answer file) on disk: its bytes and when it was put there. */
+function baselineFile(competition: Competition): { fileName: string; bytes: number; uploadedAt: number } | null {
   try {
-    const info = competitionsFs.statSync(path.join(baselineDir(id), NOTEBOOK_FILE))
-    return { bytes: info.size, uploadedAt: Math.round(info.mtimeMs) }
+    const fileName = baselineFileName(competition)
+    const info = competitionsFs.statSync(path.join(baselineDir(competition.id), fileName))
+    return { fileName, bytes: info.size, uploadedAt: Math.round(info.mtimeMs) }
   } catch {
     return null
   }
@@ -338,10 +348,11 @@ function bestPublicOf(competition: Competition, baselineEntrant: string | null):
 }
 
 function baselineInputsCurrent(competition: Competition, baseline: Submission | null): boolean {
-  return !!baseline && baseline.inputRevision != null && baseline.notebookInputRevision != null
-    && baseline.inputRevision === competition.inputRevision
-    && baseline.notebookInputRevision === competition.notebookInputRevision
-    && submissionUsesCurrentBase(competition, baseline.id)
+  if (!baseline || baseline.inputRevision == null || baseline.inputRevision !== competition.inputRevision) return false
+  if (!isFileCompetition(competition) && (baseline.notebookInputRevision == null || baseline.notebookInputRevision !== competition.notebookInputRevision)) {
+    return false
+  }
+  return submissionUsesCurrentBase(competition, baseline.id)
 }
 
 function readinessOf(competition: Competition) {
@@ -352,7 +363,7 @@ function readinessOf(competition: Competition) {
     openFiles: listFiles(competition.id, 'open').length,
     hiddenFiles: listFiles(competition.id, 'hidden').length,
     metricCode: competition.metric.code,
-    baseline: baselineFile(competition.id) !== null,
+    baseline: baselineFile(competition) !== null,
     baselineState: baselineInputsCurrent(competition, baseline) ? baseline?.state ?? null : null,
     privateRelease: competition.privateRelease,
     deadlineAt: competition.deadlineAt,
@@ -428,14 +439,15 @@ function fileView(competitionId: string, file: CompetitionFile): FileView {
 }
 
 function baselineView(competition: Competition): BaselineView | null {
-  const file = baselineFile(competition.id)
+  const file = baselineFile(competition)
   if (!file) return null
-  const notebook = readBaseline(competition.id, LIMITS.notebookBytes)
+  const fileMode = isFileCompetition(competition)
+  const notebook = fileMode ? null : readBaseline(competition.id, LIMITS.notebookBytes, file.fileName)
   const submission = competition.baselineSubmissionId
     ? getSubmission(competition.baselineSubmissionId)
     : null
   return {
-    fileName: NOTEBOOK_FILE,
+    fileName: file.fileName,
     bytes: file.bytes,
     cells: notebook ? notebookCells(notebook) : null,
     uploadedAt: file.uploadedAt,
@@ -997,6 +1009,9 @@ function refuseInput(res: Response, refusal: InputRefusal): void {
   if (refusal.field === 'environment') {
     return fail(res, 400, 'invalid', tr('competitions.refusal.environment'))
   }
+  if (refusal.field === 'answerFile') {
+    return fail(res, 400, 'invalid', tr('competitions.refusal.answerFileInvalid'))
+  }
   if (refusal.why === 'range') {
     return fail(
       res,
@@ -1244,10 +1259,17 @@ export function adminCompetitionRoutes(): Router {
     if (gpu) return refuseInput(res, gpu)
     const staff = currentStaff(req)
     if (!courseAllowed(staff, parsed.input.courseId, res)) return
+    const createdInput = parsed.input.submissionKind === 'file'
+      ? {
+          ...parsed.input,
+          answerFile: parsed.input.answerFile ?? DEFAULT_ANSWER_FILE,
+          limits: { ...parsed.input.limits, gpu: false },
+        }
+      : parsed.input
     const created = createCompetition({
-      ...parsed.input,
-      slug: parsed.input.slug!,
-      title: parsed.input.title!,
+      ...createdInput,
+      slug: createdInput.slug!,
+      title: createdInput.title!,
       createdBy: staff?.id ?? null,
     })
     if (!created) return fail(res, 409, 'exists', tr('competitions.refusal.slug.taken'))
@@ -1282,7 +1304,39 @@ export function adminCompetitionRoutes(): Router {
         return fail(res, 409, 'invalid', tr('competitions.refusal.courseWouldHide'))
       }
     }
-    const saved = updateCompetition(competition.id, parsed.input)
+    const wasKind = isFileCompetition(competition) ? 'file' : 'notebook'
+    const oldAnswer = competitionAnswerFile(competition)
+    const nextKind = parsed.input.submissionKind ?? wasKind
+    const nextAnswer = nextKind === 'file' ? (parsed.input.answerFile ?? oldAnswer) : DEFAULT_ANSWER_FILE
+    const kindChanged = nextKind !== wasKind
+    const answerChanged = parsed.input.answerFile !== undefined && parsed.input.answerFile !== oldAnswer
+    if (kindChanged || answerChanged) {
+      if (competition.state !== 'draft' || countsOf(competition).submissions > 0) {
+        return fail(res, 409, 'invalid', tr('competitions.refusal.kindLocked'))
+      }
+      if (nextKind === 'file' && listFiles(competition.id, 'sealed').length > 0) {
+        return fail(res, 409, 'invalid', tr('competitions.refusal.sealedInFileMode'))
+      }
+    }
+    const patchInput = {
+      ...parsed.input,
+      ...(nextKind === 'file' ? { limits: { ...parsed.input.limits, gpu: false } } : {}),
+      ...(kindChanged && nextKind === 'notebook' ? { answerFile: DEFAULT_ANSWER_FILE } : {}),
+      ...((kindChanged || answerChanged) ? { baselineSubmissionId: null } : {}),
+    }
+    if (kindChanged || answerChanged) {
+      clearBaseline(competition.id)
+      if (nextKind === 'notebook') {
+        for (const hidden of listFiles(competition.id, 'hidden')) {
+          if (hidden.name !== SOLUTION_FILE) {
+            dropSecretFile(competition.id, hidden.name)
+            dropFile(competition.id, hidden.name, 'hidden')
+          }
+        }
+      }
+      invalidateCompetitionInputs(competition.id)
+    }
+    const saved = updateCompetition(competition.id, patchInput)
     if (saved === 'taken') return fail(res, 409, 'exists', tr('competitions.refusal.slug.taken'))
     if (!saved) return fail(res, 404, 'not_found', tr('competitions.refusal.notFound'))
     // A deadline moved later frees what was sent before it; an earlier one
@@ -1512,18 +1566,26 @@ export function adminCompetitionRoutes(): Router {
     const file = received.files[0]
     if (!file) return fail(res, 400, 'invalid', tr('competitions.refusal.noFile'))
     /*
-     * The name on disk is always `solution.csv`.
-     *
-     * The metric container mounts the closed directory and reads the file
-     * with this name from it; if the name came from the teacher, a renamed
-     * file would break the scoring silently, after the class had already
-     * started sending submissions.
+     * In notebook mode (and CSV file mode), the name on disk is `solution.csv`.
+     * In file mode with non-CSV keys (`.json`, `.zip`, `.txt`, `.parquet`), the
+     * extension is preserved as `solution.<ext>` so `score_files()` sees the
+     * right suffix. Only one hidden answer key lives in `secret/` at a time.
      */
-    const shape = csvShape(file.body)
-    putSecretFile(competition.id, SOLUTION_FILE, file.body)
+    const extMatch = isFileCompetition(competition)
+      ? /\.([A-Za-z0-9]{1,16})$/.exec(baseName(file.name))
+      : null
+    const solutionName = extMatch ? `solution.${extMatch[1].toLowerCase()}` : SOLUTION_FILE
+    for (const previous of listFiles(competition.id, 'hidden')) {
+      if (previous.name !== solutionName) {
+        dropSecretFile(competition.id, previous.name)
+        dropFile(competition.id, previous.name, 'hidden')
+      }
+    }
+    const shape = solutionName.endsWith('.csv') ? csvShape(file.body) : null
+    putSecretFile(competition.id, solutionName, file.body)
     putFile({
       competitionId: competition.id,
-      name: SOLUTION_FILE,
+      name: solutionName,
       bytes: file.body.length,
       rows: shape?.rows ?? null,
       visibility: 'hidden',
@@ -1567,6 +1629,9 @@ export function adminCompetitionRoutes(): Router {
   router.post('/api/admin/competitions/:id/sealed', requireStaff, async (req, res) => {
     const competition = competitionOf(req, res)
     if (!competition) return
+    if (isFileCompetition(competition)) {
+      return fail(res, 409, 'invalid', tr('competitions.refusal.sealedInFileMode'))
+    }
     const room = LIMITS.sealedBytes - sealedFileBytes(competition.id)
     if (room <= 0) return fail(res, 413, 'too_long', tr('competitions.refusal.sealedFull', { mb: mb(LIMITS.sealedBytes) }))
     const received = await receive(req, { maxBytes: room, maxFiles: LIMITS.sealedFiles })
@@ -1689,33 +1754,50 @@ export function adminCompetitionRoutes(): Router {
   router.get('/api/admin/competitions/:id/baseline', requireStaff, (req, res) => {
     const competition = competitionOf(req, res)
     if (!competition) return
-    sendFile(res, () => competitionsFs.openRead(path.join(baselineDir(competition.id), NOTEBOOK_FILE)), `${competition.slug}-baseline.ipynb`)
+    const target = baselineFileName(competition)
+    const ext = isFileCompetition(competition) ? answerExtension(competition) : '.ipynb'
+    sendFile(res, () => competitionsFs.openRead(path.join(baselineDir(competition.id), target)), `${competition.slug}-baseline${ext}`)
   })
 
   router.post('/api/admin/competitions/:id/baseline', requireStaff, async (req, res) => {
     const competition = competitionOf(req, res)
     if (!competition) return
-    const received = await receive(req, { maxBytes: LIMITS.notebookBytes, maxFiles: 1 })
+    const fileMode = isFileCompetition(competition)
+    const maxBytes = fileMode ? LIMITS.submissionBytes : LIMITS.notebookBytes
+    const received = await receive(req, { maxBytes, maxFiles: 1 })
     if (typeof received === 'string') return refuseUpload(res, received)
     if (received.oversize) {
       return fail(
         res,
         413,
         'too_long',
-        tr('competitions.refusal.tooBig', { count: mb(LIMITS.notebookBytes) }),
+        fileMode
+          ? tr('competitions.refusal.fileTooBig', { count: mb(maxBytes) })
+          : tr('competitions.refusal.tooBig', { count: mb(maxBytes) }),
       )
     }
     const file = received.files[0]
-    if (!file) return fail(res, 400, 'invalid', tr('competitions.refusal.noFile'))
+    if (!file) {
+      return fail(
+        res,
+        400,
+        'invalid',
+        fileMode
+          ? tr('competitions.refusal.noAnswerFile', { ext: answerExtension(competition) })
+          : tr('competitions.refusal.noFile'),
+      )
+    }
     /*
-     * The entrant's door, word for word (intake · intakeNotebook). The sample
-     * notebook is checked by the same harness as every submission, so a file
-     * one door takes and the other refuses is a lie at one of them, and the
-     * stored bytes are the ones the check read, a byte order mark cut off.
+     * The entrant's door, word for word (intake · intakeNotebook /
+     * intakeAnswerFile). The baseline is checked by the same harness as every
+     * submission, so a file one door takes and the other refuses is a lie at
+     * one of them.
      */
-    const { body, refusal } = intakeNotebook(file.body)
+    const { body, refusal } = fileMode
+      ? intakeAnswerFile(file.name, file.body, competitionAnswerFile(competition))
+      : intakeNotebook(file.body)
     if (refusal) return fail(res, 400, 'invalid', refusal)
-    putBaseline(competition.id, body)
+    putBaseline(competition.id, body, baselineFileName(competition))
     invalidateCompetitionInputs(competition.id)
     /*
      * The previous check is forgotten together with the file.
@@ -1729,7 +1811,8 @@ export function adminCompetitionRoutes(): Router {
   })
 
   /**
-   * Check the sample notebook by the same path submissions will take.
+   * Check the sample notebook (or sample answer file) by the same path
+   * submissions will take.
    *
    * The same, literally: a real submission of a real (service) entrant is
    * created and put into the same queue. A separate "check mode" would prove
@@ -1738,9 +1821,18 @@ export function adminCompetitionRoutes(): Router {
   router.post('/api/admin/competitions/:id/baseline/check', requireStaff, async (req, res) => {
     const competition = competitionOf(req, res)
     if (!competition) return
-    if (!await executionAvailable(competition, res, notebookNeeds(competition))) return
-    const notebook = readBaseline(competition.id, LIMITS.notebookBytes)
-    if (!notebook) {
+    const fileMode = isFileCompetition(competition)
+    const ok = fileMode
+      ? await metricExecutionAvailable(competition, res)
+      : await executionAvailable(competition, res, notebookNeeds(competition))
+    if (!ok) return
+    const target = baselineFileName(competition)
+    const baselineBytes = readBaseline(
+      competition.id,
+      fileMode ? LIMITS.submissionBytes : LIMITS.notebookBytes,
+      target,
+    )
+    if (!baselineBytes) {
       return fail(res, 409, 'not_ready', tr('competitions.refusal.noBaselineFile'))
     }
     const entrantId = baselineEntrantOf(competition) ?? newBaselineEntrant()
@@ -1758,8 +1850,12 @@ export function adminCompetitionRoutes(): Router {
     }
     let submission
     try {
-      submission = acceptPinnedSubmission(competition, entrantId, NOTEBOOK_FILE, notebook.length, revision, null, { baseline: true })
-      putSubmissionNotebook(competition.id, submission.id, notebook)
+      submission = acceptPinnedSubmission(competition, entrantId, target, baselineBytes.length, revision, null, { baseline: true })
+      if (fileMode) {
+        putSubmissionAnswerFile(competition.id, submission.id, competitionAnswerFile(competition), baselineBytes)
+      } else {
+        putSubmissionNotebook(competition.id, submission.id, baselineBytes)
+      }
     } catch (error) {
       if (submission) {
         leaveQueue(submission.id)
@@ -1806,7 +1902,10 @@ export function adminCompetitionRoutes(): Router {
   router.post('/api/admin/competitions/:id/open', requireStaff, async (req, res) => {
     let competition = competitionOf(req, res)
     if (!competition) return
-    if (!await executionAvailable(competition, res, notebookNeeds(competition))) return
+    const ok = isFileCompetition(competition)
+      ? await metricExecutionAvailable(competition, res)
+      : await executionAvailable(competition, res, notebookNeeds(competition))
+    if (!ok) return
     competition = getCompetition(competition.id)
     if (!competition) return fail(res, 404, 'not_found', tr('competitions.refusal.notFound'))
     if (competition.state !== 'draft') {
@@ -2029,7 +2128,7 @@ export function adminCompetitionRoutes(): Router {
       submission: publicExecution(submission, competition.environment),
       entrant: { id: submission.entrantId, name: entrant?.name ?? '' },
       runs: listRuns(submission.id),
-      artifacts: resultFiles(competition.id, submission.id),
+      artifacts: resultFiles(competition, submission.id),
     }
     res.json(body)
   })
@@ -2061,6 +2160,27 @@ export function adminCompetitionRoutes(): Router {
     },
   )
 
+  /** Download the submitted answer file (or promoted answer) under the participant's file name. */
+  router.get(
+    '/api/admin/competitions/:id/submissions/:sid/answer',
+    requireStaff,
+    (req, res) => {
+      const competition = competitionOf(req, res)
+      if (!competition) return
+      const submission = submissionOf(competition, req, res)
+      if (!submission) return
+      const target = competitionAnswerFile(competition)
+      sendFile(
+        res,
+        () =>
+          isFileCompetition(competition)
+            ? holdSubmittedAnswerFile(competition.id, submission.id, target)
+            : holdResultFile(competition.id, submission.id, target),
+        submission.fileName.toLowerCase().endsWith('.ipynb') ? target : submission.fileName,
+      )
+    },
+  )
+
   /** "Run again": the same notebook, a new container, from scratch. */
   router.post(
     '/api/admin/competitions/:id/submissions/:sid/rerun',
@@ -2068,6 +2188,9 @@ export function adminCompetitionRoutes(): Router {
     async (req, res) => {
       const competition = competitionOf(req, res)
       if (!competition) return
+      if (isFileCompetition(competition)) {
+        return fail(res, 409, 'invalid', tr('competitions.refusal.noRerunInFileMode'))
+      }
     if (!await executionAvailable(competition, res, notebookNeeds(competition))) return
       const submission = submissionOf(competition, req, res)
       if (!submission) return
@@ -2334,12 +2457,13 @@ function entrantRow(
  * (`pruneCompetitionFiles`) keeps the row in the database and removes the
  * directory, so an empty list is normal here.
  */
-function resultFiles(competitionId: string, submissionId: string): { name: string; bytes: number }[] {
+function resultFiles(competition: Competition, submissionId: string): { name: string; bytes: number }[] {
   const out: { name: string; bytes: number }[] = []
+  const names = [...new Set([EXECUTED_FILE, 'run.json', 'progress.json', competitionAnswerFile(competition)])]
   // The executed copy under its own name: under the sent notebook's name `out/` has nothing.
-  for (const name of [EXECUTED_FILE, 'run.json', 'progress.json', 'submission.csv']) {
+  for (const name of names) {
     try {
-      const info = competitionsFs.statSync(path.join(resultDir(competitionId, submissionId), name))
+      const info = competitionsFs.statSync(path.join(resultDir(competition.id, submissionId), name))
       out.push({ name, bytes: info.size })
     } catch {
       /* no file: the run did not get that far, or the directory was removed */

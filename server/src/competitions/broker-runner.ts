@@ -172,7 +172,13 @@ export class BrokerCompetitionRunner implements CompetitionRunner {
     competitionsFs.chmodSync(request.outDir,0o700)
     const config=attemptDir(request.competition.id,request.submissionId,request.attemptId,'score-config')
     competitionsFs.chmodSync(config,0o700)
-    competitionsFs.writeFileSync(path.join(config,'request.json'),JSON.stringify({idColumn:DEFAULT_ID_COLUMN,publicPercent:request.competition.publicPercent,splitSeed:request.competition.splitSeed}),{mode:0o600})
+    competitionsFs.writeFileSync(path.join(config,'request.json'),JSON.stringify({
+      idColumn:DEFAULT_ID_COLUMN,
+      publicPercent:request.competition.publicPercent,
+      splitSeed:request.competition.splitSeed,
+      ...(request.solutionFile ? { solutionFile: request.solutionFile } : {}),
+      ...(request.submissionFile ? { submissionFile: request.submissionFile } : {}),
+    }),{mode:0o600})
     // Never a card for the metric, whatever the notebook had: it holds the hidden answers.
     const intent:CompetitionJobIntent={schemaVersion:1,jobId:randomUUID().replaceAll('-',''),kind:'metric',environment:request.competition.environment,revision,
       competitionId:request.competition.id,submissionId:request.submissionId,attemptId:request.attemptId,

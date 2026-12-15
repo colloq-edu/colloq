@@ -42,6 +42,7 @@ import { adminAuditRoutes } from './routes/admin-audit.js'
 import { adminCompetitionRoutes } from './routes/admin-competitions.js'
 import { adminContestRoutes } from './routes/admin-contests.js'
 import { adminQuizRoutes } from './routes/admin-quizzes.js'
+import { adminTrainerRoutes } from './routes/admin-trainers.js'
 import { adminEnvironmentRoutes } from './routes/admin-environments.js'
 import { adminImportRoutes } from './routes/admin-import.js'
 import { adminInstanceRoutes } from './routes/admin-instance.js'
@@ -55,6 +56,7 @@ import { banRoutes } from './routes/bans.js'
 import { competitionRoutes } from './routes/competitions.js'
 import { contestRoutes } from './routes/contests.js'
 import { quizRoutes } from './routes/quizzes.js'
+import { trainerRoutes } from './routes/trainers.js'
 import { dependencyRoutes } from './dependencies/routes.js'
 import { councilRoutes } from './routes/council.js'
 import { courseRoutes } from './routes/courses.js'
@@ -67,6 +69,7 @@ import { noteRoutes } from './routes/notes.js'
 import { sessionRoutes } from './routes/sessions.js'
 import { instanceSettingsRoutes } from './routes/instance-settings.js'
 import { instanceResourcesRoutes } from './routes/instance-resources.js'
+import { adminMcpRoutes, mcpTransportRoutes } from './routes/mcp.js'
 import { workspaceFs } from './workspace.js'
 import { PUBLIC_PAGES_INDEXED } from '@shared/publish'
 import { COLLOQ_VERSION } from './version.js'
@@ -327,6 +330,8 @@ app.use((req, res, next) => {
  * the parser below then finds the body read and leaves it alone.
  */
 app.put('/api/admin/quizzes/:id', express.json({ limit: '3mb' }))
+app.post('/api/admin/trainers/import', express.json({ limit: '3mb' }))
+app.post('/api/mcp', express.json({ limit: '64mb' }))
 app.use(express.json({ limit: '1mb' }))
 
 /**
@@ -600,6 +605,8 @@ app.get('/api/health', (req, res) => {
  * calls its own API), and those must not be refused; only an Origin that was
  * sent is checked.
  */
+// Streamable HTTP MCP transport (Bearer-authenticated desktop/remote clients; cookie fallback checks originAllowed).
+app.use(mcpTransportRoutes(app))
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next()
   sameOrigin(req, res, next)
@@ -615,6 +622,8 @@ app.use('/api', (req, res, next) => {
  * After the origin check: extending on a request we have just decided not to
  * serve would mean keeping the signature alive through a foreign page.
  */
+// Streamable HTTP MCP transport (Bearer-authenticated desktop/remote clients; cookie fallback checks originAllowed).
+app.use(mcpTransportRoutes(app))
 app.use('/api', (req, res, next) => {
   slideStaffCookie(req, res)
   next()
@@ -623,6 +632,7 @@ app.use('/api', (req, res, next) => {
 // /api/sessions asks currentStaff() who is calling, and the admin routers are
 // what put the staff table and the cookie in front of it.
 app.use(adminAuthRoutes())
+app.use(adminMcpRoutes())
 app.use(adminAuditRoutes())
 app.use(instanceSettingsRoutes())
 app.use(instanceResourcesRoutes())
@@ -645,6 +655,7 @@ app.use(adminContestRoutes())
 // The quizzes' panel, beside the contests' and under the same right
 // (routes/admin-quizzes.ts); their players are answered below.
 app.use(adminQuizRoutes())
+app.use(adminTrainerRoutes())
 app.use(adminImportRoutes())
 app.use(sessionRoutes())
 // The ban doors — right behind sign-in: they are about the same people and live
@@ -672,6 +683,7 @@ app.use(competitionRoutes())
 // cookie, slid by the router above on every `/api/k` request — hence after it
 // (routes/contests.ts).
 app.use(contestRoutes())
+app.use(trainerRoutes())
 // A quiz's players: no cookie, a PIN and a name, then a token of their own
 // (routes/quizzes.ts); the live game is a socket (quizzes/socket.ts).
 app.use(quizRoutes())

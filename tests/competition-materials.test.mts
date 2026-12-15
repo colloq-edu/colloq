@@ -199,8 +199,8 @@ test('competition.json is written field by field: a field added to the row never
   }
   const settings = materialsSettings(input)
   assert.deepEqual(Object.keys(settings).sort(), [
-    'base', 'blurb', 'boardVisibility', 'course', 'deadlineAt', 'dependencies', 'environment', 'files', 'lateSubmissions',
-    'limits', 'metric', 'outputPolicy', 'page', 'privateRelease', 'publicPercent', 'scoring', 'slug', 'split', 'startsAt', 'state', 'title',
+    'answerFile', 'base', 'blurb', 'boardVisibility', 'course', 'deadlineAt', 'dependencies', 'environment', 'files', 'lateSubmissions',
+    'limits', 'metric', 'outputPolicy', 'page', 'privateRelease', 'publicPercent', 'scoring', 'slug', 'split', 'startsAt', 'state', 'submissionKind', 'title',
   ])
   const text = JSON.stringify(settings)
   for (const leak of ['leak', full.splitSeed, full.id, author.teacher.id, METRIC]) assert.ok(!text.includes(leak), `competition.json carries ${leak}`)

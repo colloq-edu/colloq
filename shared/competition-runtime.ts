@@ -1,6 +1,6 @@
 /** Private app → runtime broker contract. IDs select known PVC subdirectories;
  * callers never send a Kubernetes Pod, mount path or arbitrary command. */
-export type CompetitionJobKind = 'notebook' | 'metric' | 'inventory' | 'resolve' | 'verify'
+export type CompetitionJobKind = 'notebook' | 'metric' | 'inventory' | 'resolve' | 'verify' | 'trainer_student' | 'trainer_grade'
 export interface CompetitionJobLimits {
   wallSeconds: number
   memoryMb: number
@@ -95,7 +95,7 @@ export const COMPETITION_GPU_SLOTS_MAX = 256
  * setting (broker-runner.ts · execute).
  */
 export const COMPETITION_GPU_PULL_SECONDS_MAX = 3600
-const kinds: ReadonlySet<CompetitionJobKind> = new Set(['notebook','metric','inventory','resolve','verify'])
+const kinds: ReadonlySet<CompetitionJobKind> = new Set(['notebook','metric','inventory','resolve','verify','trainer_student','trainer_grade'])
 const integer=(v:unknown,min:number,max:number):v is number => Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max
 export function parseCompetitionJobIntent(value:unknown):CompetitionJobIntent {
  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid competition job')
@@ -104,6 +104,7 @@ export function parseCompetitionJobIntent(value:unknown):CompetitionJobIntent {
  const present=(key:string,re:RegExp):boolean=>typeof v[key]==='string'&&re.test(v[key] as string)
  if((v.kind==='notebook'||v.kind==='metric')&&(!present('competitionId',COMPETITION_ROW_ID)||!present('submissionId',COMPETITION_ROW_ID)||!present('attemptId',COMPETITION_ATTEMPT_ID)))throw new Error('Invalid submission job identity')
  if((v.kind==='resolve'||v.kind==='verify')&&!present('preparationId',COMPETITION_ATTEMPT_ID))throw new Error('Invalid preparation job identity')
+ if((v.kind==='trainer_student'||v.kind==='trainer_grade')&&!present('attemptId',COMPETITION_ATTEMPT_ID))throw new Error('Invalid trainer job identity')
  for(const key of ['competitionId','submissionId','attemptId','preparationId','bundleId'])if(v[key]!==undefined&&!present(key,key==='competitionId'||key==='submissionId'?COMPETITION_ROW_ID:COMPETITION_ATTEMPT_ID))throw new Error('Invalid competition job reference')
  const limits=v.limits
  if(!limits||typeof limits!=='object'||Array.isArray(limits))throw new Error('Invalid competition job limits')
@@ -119,6 +120,8 @@ export function parseCompetitionJobIntent(value:unknown):CompetitionJobIntent {
   if(v.preparationId!==undefined||v.kind==='metric'&&v.bundleId!==undefined)throw new Error('Unexpected job reference')
  }else if(v.kind==='resolve'||v.kind==='verify'){
   if(v.competitionId!==undefined||v.submissionId!==undefined||v.attemptId!==undefined||v.bundleId!==undefined)throw new Error('Unexpected submission reference')
+ }else if(v.kind==='trainer_student'||v.kind==='trainer_grade'){
+  if(v.competitionId!==undefined||v.submissionId!==undefined||v.preparationId!==undefined||v.bundleId!==undefined)throw new Error('Unexpected trainer job reference')
  }else if(v.competitionId!==undefined||v.submissionId!==undefined||v.attemptId!==undefined||v.preparationId!==undefined||v.bundleId!==undefined)throw new Error('Unexpected inventory reference')
  return v as unknown as CompetitionJobIntent
 }

@@ -1,6 +1,7 @@
 import type { MessageCatalog } from '../i18n-types.js'
 import { dependencyMessages } from './dependencies.js'
 import { contestMessages } from './contests.js'
+import { trainerMessages } from './trainers.js'
 
 /**
  * Слова соревнований — одни на панель преподавателя и на страницы участника.
@@ -18,6 +19,7 @@ import { contestMessages } from './contests.js'
 export const competitionsMessages: MessageCatalog = {
   ...dependencyMessages,
   ...contestMessages,
+  ...trainerMessages,
   /* Состояние соревнования — плашка в списке (A1) и в шапке участника (P2, P3). */
   'competitions.state.draft': { ru: 'ЧЕРНОВИК', en: 'DRAFT' },
   'competitions.state.live': { ru: 'ИДЁТ', en: 'LIVE' },
@@ -115,13 +117,65 @@ export const competitionsMessages: MessageCatalog = {
     ru: 'Принимается только тетрадь .ipynb.',
     en: 'Only an .ipynb notebook is accepted.',
   },
+  'competitions.refusal.wrongExtension': {
+    ru: 'Принимается только файл {ext}.',
+    en: 'Only a {ext} file is accepted.',
+  },
+  'competitions.refusal.emptyFile': {
+    ru: 'Файл пустой. Проверьте сохранение и пришлите непустой файл {ext}.',
+    en: 'The file is empty. Check how it was saved and send a non-empty {ext} file.',
+  },
+  'competitions.refusal.binaryTable': {
+    ru: 'Файл не похож на текстовый {ext} (похоже на Excel или бинарный архив). Сохраните ответы как обычный {ext} в UTF-8.',
+    en: 'The file does not look like plain-text {ext} (it looks like Excel or a binary archive). Save your predictions as plain UTF-8 {ext}.',
+  },
+  'competitions.refusal.emptyTable': {
+    ru: 'В таблице {ext} нет строк с ответами — только заголовок или пустота.',
+    en: 'The {ext} table has no prediction rows — only a header or blank lines.',
+  },
+  'competitions.refusal.badJsonFile': {
+    ru: 'Файл не читается как JSON. Проверьте синтаксис и пришлите валидный .json.',
+    en: 'The file does not parse as JSON. Check its syntax and send a valid .json file.',
+  },
+  'competitions.refusal.notZipFile': {
+    ru: 'Файл не является ZIP-архивом. Соберите обычный .zip и пришлите заново.',
+    en: 'The file is not a ZIP archive. Pack a regular .zip archive and send it again.',
+  },
   'competitions.refusal.noFile': {
     ru: 'Файл не приехал. Выберите тетрадь .ipynb и попробуйте ещё раз.',
     en: 'No file arrived. Pick an .ipynb notebook and try again.',
   },
+  'competitions.refusal.noAnswerFile': {
+    ru: 'Файл не приехал. Выберите файл {ext} и попробуйте ещё раз.',
+    en: 'No file arrived. Pick a {ext} file and try again.',
+  },
   'competitions.refusal.tooBig': {
     ru: 'Тетрадь больше {count} МБ. Очистите вывод ячеек и пришлите заново.',
     en: 'The notebook is over {count} MB. Clear the cell output and send it again.',
+  },
+  'competitions.refusal.fileTooBig': {
+    ru: 'Файл больше {count} МБ. Принимаются файлы до {count} МБ.',
+    en: 'The file is over {count} MB. Files up to {count} MB are accepted.',
+  },
+  'competitions.refusal.answerFileInvalid': {
+    ru: 'Имя файла ответа не годится: укажите имя с расширением (например, submission.csv, predictions.json, masks.zip), кроме .ipynb.',
+    en: 'Invalid answer file name: give a file name with an extension (for example submission.csv, predictions.json, masks.zip), other than .ipynb.',
+  },
+  'competitions.refusal.kindLocked': {
+    ru: 'Формат посылок меняется только у черновика без посылок.',
+    en: 'The submission format can only be changed on a draft with no submissions.',
+  },
+  'competitions.refusal.sealedInFileMode': {
+    ru: 'Скрытый тест работает только при запуске тетрадей. Для файлового соревнования сначала удалите файлы скрытого теста.',
+    en: 'The hidden test is only used when running notebooks. Remove the hidden-test files before switching to file submissions.',
+  },
+  'competitions.refusal.noPackagesInFileMode': {
+    ru: 'В этом соревновании сдаются готовые файлы — наборы пакетов не используются.',
+    en: 'This competition accepts ready prediction files — package sets are not used.',
+  },
+  'competitions.refusal.noRerunInFileMode': {
+    ru: 'Это файловая посылка без тетради — для повторной проверки используйте «Пересчитать метрику».',
+    en: 'This is a file submission with no notebook — use “Rescore the metric” to check it again.',
   },
   'competitions.refusal.keyUnknown': {
     ru: 'Такого ключа нет. Проверьте, что переписали его целиком: три группы по три знака.',
@@ -1074,6 +1128,10 @@ export const competitionsMessages: MessageCatalog = {
     ru: 'В контейнере эти файлы лежат в папке data/ и доступны только на чтение.',
     en: 'Inside the container these files sit in data/ and are read-only.',
   },
+  'competitions.p.dataNoteFile': {
+    ru: 'Скачайте данные для обучения и теста, посчитайте прогнозы у себя и отправьте готовый файл {ext} во вкладке «Посылки».',
+    en: 'Download the training and test data, compute predictions on your machine, and upload the {ext} file on the Submissions tab.',
+  },
   /* `{n}` — число с пробелами по-человечески («7 340»), `{count}` выбирает форму. */
   'competitions.p.rows': {
     ru: { one: '{n} строка', few: '{n} строки', many: '{n} строк', other: '{n} строк' },
@@ -1097,10 +1155,20 @@ export const competitionsMessages: MessageCatalog = {
 
   /* Зона отправки (P2) и кнопка телефона (P4) */
   'competitions.p.dropTitle': { ru: 'Перетащите тетрадь .ipynb', en: 'Drop an .ipynb notebook' },
+  'competitions.p.dropFileTitle': { ru: 'Перетащите файл {ext}', en: 'Drop a {ext} file' },
   'competitions.p.dropHere': { ru: 'Отпустите тетрадь здесь', en: 'Let the notebook go here' },
+  'competitions.p.dropFileHere': { ru: 'Отпустите файл здесь', en: 'Let the file go here' },
   'competitions.p.dropNeedsCsv': {
     ru: 'Для проверки тетрадь должна создать файл submission.csv.',
     en: 'To be checked, the notebook has to create the file submission.csv.',
+  },
+  'competitions.p.dropFileNoteCsv': {
+    ru: 'Таблица {ext} до {mb} МБ с колонкой id и прогнозами (по образцу из данных задачи).',
+    en: 'A {ext} table up to {mb} MB with the id column and predictions (matching the sample in the task data).',
+  },
+  'competitions.p.dropFileNoteAny': {
+    ru: 'Файл с ответами {ext} до {mb} МБ (образец формата: {file}).',
+    en: 'A {ext} predictions file up to {mb} MB (expected format: {file}).',
   },
   'competitions.p.dropLeftToday': {
     ru: {
@@ -1120,12 +1188,18 @@ export const competitionsMessages: MessageCatalog = {
   },
   'competitions.p.pickFile': { ru: 'ВЫБРАТЬ ФАЙЛ', en: 'CHOOSE A FILE' },
   'competitions.p.pickFilePhone': { ru: 'ВЫБРАТЬ ФАЙЛ .IPYNB', en: 'CHOOSE AN .IPYNB FILE' },
+  'competitions.p.pickAnswerPhone': { ru: 'ВЫБРАТЬ ФАЙЛ {ext}', en: 'CHOOSE A {ext} FILE' },
   'competitions.p.sending': { ru: 'Отправляем тетрадь…', en: 'Sending the notebook…' },
+  'competitions.p.sendingFile': { ru: 'Отправляем файл…', en: 'Sending the file…' },
   // After a send: the person's own count first, the competition-wide "#28" after it.
   'competitions.p.sentOk': { ru: 'Принята ваша {ordinal} посылка', en: 'Accepted: your {ordinal} submission' },
   'competitions.p.phoneNeedsCsv': {
     ru: 'Тетрадь должна создать submission.csv.',
     en: 'The notebook has to create submission.csv.',
+  },
+  'competitions.p.phoneAnswerNote': {
+    ru: 'Файл ответов {ext} · до {mb} МБ.',
+    en: 'Predictions file {ext} · up to {mb} MB.',
   },
   'competitions.p.phoneLeftToday': {
     ru: {
@@ -1188,9 +1262,17 @@ export const competitionsMessages: MessageCatalog = {
     ru: 'Скачать отправленную тетрадь',
     en: 'Download the notebook you sent',
   },
+  'competitions.p.downloadFile': {
+    ru: 'Скачать отправленный файл',
+    en: 'Download the file you sent',
+  },
   'competitions.p.noSubmissions': {
     ru: 'Посылок пока нет. Отправьте тетрадь — результат появится здесь.',
     en: 'No submissions yet. Send a notebook and the result shows up here.',
+  },
+  'competitions.p.noFileSubmissions': {
+    ru: 'Посылок пока нет. Отправьте файл с ответами — оценка появится здесь.',
+    en: 'No submissions yet. Send a predictions file and the score shows up here.',
   },
 
   /* Что написано под именем файла у идущей и у законченной посылки */
@@ -1354,7 +1436,17 @@ export const competitionsMessages: MessageCatalog = {
   'competitions.p.condEnvironment': { ru: 'Окружение', en: 'Environment' },
   'competitions.p.condData': { ru: 'Данные', en: 'Data' },
   'competitions.p.condDataValue': { ru: 'data/ · только чтение', en: 'data/ · read-only' },
+  'competitions.p.condDataDownloadValue': { ru: 'скачать во вкладке «Задача»', en: 'download on the Task tab' },
   'competitions.p.condAnswer': { ru: 'Файл с прогнозами', en: 'Predictions file' },
+  'competitions.p.condFormat': { ru: 'Формат файла', en: 'File format' },
+  'competitions.p.condFileSize': { ru: 'Размер файла', en: 'File size' },
+  'competitions.p.condFileSizeValue': { ru: 'до {mb} МБ', en: 'up to {mb} MB' },
+  'competitions.p.condPublicShare': { ru: 'Публичная часть', en: 'Public share' },
+  'competitions.p.condPublicShareValue': { ru: '{percent} % теста', en: '{percent}% of the test' },
+  'competitions.p.condScoring': { ru: 'В зачёт идёт', en: 'What counts' },
+  'competitions.p.condScoringChosen': { ru: 'выбор участника', en: 'your pick' },
+  'competitions.p.condScoringBest': { ru: 'лучший публичный', en: 'best public' },
+  'competitions.p.condScoringLast': { ru: 'последняя с оценкой', en: 'last scored' },
   // The card's row (Paper 15 · G4), only for a competition whose notebook runs
   // with a share of a video card: the share the server holds, the whole card,
   // or — where the size is the cluster's or unknown — only that there is one.
@@ -1484,6 +1576,10 @@ export const competitionsMessages: MessageCatalog = {
     ru: 'Упавшие не считаются: ошибка в тетради, нехватка времени или памяти, ответ не принят, сбой проверки. Посылка в работе держит место и вернёт его, если упадёт.',
     en: 'Failed ones are free: a notebook error, running out of time or memory, a rejected answer, a failed check. A submission in progress holds a place and gives it back if it fails.',
   },
+  'competitions.p.quotaFreeFile': {
+    ru: 'Отклонённые не считаются: ошибка формата файла, пропуски в ответах или сбой проверки. Посылка в очереди держит место и вернёт его, если ответ не принят.',
+    en: 'Rejected ones are free: a file format error, missing predictions, or a failed check. A queued submission holds a place and gives it back if rejected.',
+  },
   // The phone's box has room for one paragraph: the rule shortened to its point (C3).
   'competitions.p.quotaShort': {
     ru: 'Лимит тратят только посылки с оценкой.',
@@ -1546,6 +1642,10 @@ export const competitionsMessages: MessageCatalog = {
   'competitions.p.lateNotePhone': {
     ru: 'Тетрадь проверят как обычно, оценку увидите только вы — в лидерборд и места поздние посылки не попадают.',
     en: 'The notebook is checked as usual and only you see the score: late submissions never reach the leaderboard or the places.',
+  },
+  'competitions.p.lateNotePhoneFile': {
+    ru: 'Файл оценят как обычно, результат увидите только вы — в лидерборд и места поздние посылки не попадают.',
+    en: 'The file is scored as usual and only you see the score: late submissions never reach the leaderboard or the places.',
   },
   'competitions.p.lateChip': { ru: 'ПОСЛЕ ДЕДЛАЙНА · ВНЕ ЗАЧЁТА', en: 'AFTER THE DEADLINE · NOT COUNTED' },
   'competitions.p.lateBadge': { ru: 'ПОЗДНЯЯ', en: 'LATE' },
@@ -1812,5 +1912,33 @@ export const competitionsMessages: MessageCatalog = {
   'competitions.refusal.entrantBaseline': {
     ru: 'Это служебный участник сэмпл-тетради — его удалить нельзя.',
     en: 'This is the sample notebook’s service participant; it cannot be deleted.',
+  },
+  'competitions.refusal.csvIndexColumn': {
+    ru: 'В таблице лишняя индексная колонка ({column}) — сохраните файл через to_csv(..., index=False).',
+    en: 'The table contains an extra index column ({column}) — save the file with to_csv(..., index=False).',
+  },
+  'competitions.refusal.csvColumnsMismatch': {
+    ru: 'Колонки файла не совпадают с ожидаемыми: нужно «{expected}», получено «{got}».',
+    en: 'The file columns do not match the expected schema: expected "{expected}", got "{got}".',
+  },
+  'competitions.refusal.csvRowCountMismatch': {
+    ru: 'В файле {got} строк данных вместо ожидаемых {expected} — проверьте, что сохранили прогнозы для всего тестового набора.',
+    en: 'The file has {got} data rows instead of the expected {expected} — check that predictions cover the entire test set.',
+  },
+  'competitions.p.filePreviewMeta': {
+    ru: '{size} · {rows} · колонки: {columns}',
+    en: '{size} · {rows} · columns: {columns}',
+  },
+  'competitions.p.fileConfirmHint': {
+    ru: 'Проверьте имя файла и формат перед отправкой: оцененная посылка засчитается в дневной лимит.',
+    en: 'Check the file name and format before sending: a scored submission counts toward the daily limit.',
+  },
+  'competitions.p.pickAnotherFile': {
+    ru: 'Выбрать другой',
+    en: 'Choose another',
+  },
+  'competitions.p.sendAnswerButton': {
+    ru: 'Отправить файл',
+    en: 'Send file',
   },
 }

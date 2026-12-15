@@ -30,6 +30,8 @@ import type { PageExtras } from './frontend-html.js'
 import { CARD_HEIGHT, CARD_WIDTH, type CompetitionCard, type CompetitionsCard, type ContestCard, type CourseCard } from './og-card.js'
 import { shownOnK } from '@shared/competitions'
 import { contestPhase, shownToParticipants } from '@shared/contests'
+import { trainerShownToParticipants } from '@shared/trainers'
+import { getTrainerBySlug } from './trainers/store.js'
 import { findCompetition, listCompetitionEntrants } from './competitions/store.js'
 import { contestCounts, findContest } from './contests/store.js'
 import { findCourse, findPublication, listMaterials } from './publish/store.js'
@@ -48,6 +50,7 @@ const COMPETITIONS_PATH = /^\/k\/?$/
 const COMPETITION_PATH = /^\/k\/([a-z0-9-]{1,64})(?:\/(?:submissions|leaderboard|dependencies)(?:\/screen)?)?\/?$/
 /** A contest's page: its problems by letter and its tabs (web/src/lib/routes.ts · CONTEST_PATH). */
 const CONTEST_PATH = /^\/a\/([a-z0-9-]{1,64})(?:\/(?:[a-z]|submissions|questions|leaderboard(?:\/screen)?))?\/?$/
+const TRAINER_PATH = /^\/t\/([a-z0-9-]{1,64})(?:\/(?:[a-z0-9_-]{1,32}|leaderboard(?:\/screen)?))?\/?$/
 /** A course's public page. */
 const COURSE_PATH = /^\/c\/([A-Za-z0-9_-]{1,64})\/?$/
 /** A class page and its notebook tabs (`/p/ml-strong-04/seminar`). */
@@ -285,32 +288,39 @@ export async function linkPreview(
   const competition = competitionSlug ? competitionCardOf(competitionSlug, language) : null
   const contestSlug = session || competition ? null : CONTEST_PATH.exec(requestPath)?.[1] ?? null
   const contest = contestSlug ? contestCardOf(contestSlug, language) : null
+  const trainerSlug = session || competition || contest ? null : TRAINER_PATH.exec(requestPath)?.[1] ?? null
+  const rawTrainer = trainerSlug ? getTrainerBySlug(trainerSlug) : null
+  const trainer = rawTrainer && trainerShownToParticipants(rawTrainer) ? rawTrainer : null
   const competitions = !session && COMPETITIONS_PATH.test(requestPath)
-  const courseHandle = session || competition || contest ? null : COURSE_PATH.exec(requestPath)?.[1] ?? null
+  const courseHandle = session || competition || contest || trainer ? null : COURSE_PATH.exec(requestPath)?.[1] ?? null
   const course = courseHandle ? courseCardOf(courseHandle, language) : null
-  const pageHandle = session || competition || contest || course ? null : PAGE_PATH.exec(requestPath)?.[1] ?? null
+  const pageHandle = session || competition || contest || trainer || course ? null : PAGE_PATH.exec(requestPath)?.[1] ?? null
   const page = pageHandle ? pageCardOf(pageHandle, language) : null
-  const own = Boolean(session || competition || contest || course || competitions || page)
+  const own = Boolean(session || competition || contest || trainer || course || competitions || page)
   const title = session
     ? `${session.name} · ${siteName}`
     : competition
       ? `${competition.card.title} · ${siteName}`
       : contest
         ? `${contest.card.title} · ${siteName}`
-        : course
-          ? `${course.card.name} · ${siteName}`
-          : page
-            ? `${page.title} · ${siteName}`
-            : competitions
-              ? tr('server.linkPreview.competitionsTitle')
-              : tr('server.linkPreview.title')
+        : trainer
+          ? `${trainer.title} · ${siteName}`
+          : course
+            ? `${course.card.name} · ${siteName}`
+            : page
+              ? `${page.title} · ${siteName}`
+              : competitions
+                ? tr('server.linkPreview.competitionsTitle')
+                : tr('server.linkPreview.title')
   const description = session
     ? tr('server.linkPreview.roomDescription')
     : competition
       ? competition.card.blurb.trim() || tr('server.linkPreview.competitionDescription')
       : contest
         ? contest.card.blurb.trim() || tr('server.linkPreview.contestDescription')
-        : course
+        : trainer
+          ? trainer.blurb.trim() || tr('server.linkPreview.contestDescription')
+          : course
           ? course.description
           : page
             ? page.description

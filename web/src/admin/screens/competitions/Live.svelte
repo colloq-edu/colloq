@@ -45,6 +45,7 @@
     entrantHandle,
     EXECUTED_NOTEBOOK_FILE,
     isBlind,
+    isFileCompetition,
     LIMITS,
     metricFailedNote,
     phaseWord,
@@ -121,6 +122,7 @@
   let { view, tab = 'submissions', navigate, onview }: Props = $props()
 
   const c = $derived(view.competition)
+  const fileMode = $derived(isFileCompetition(c))
 
   let live = $state<CompetitionLive | null>(null)
   let feed = $state<SubmissionFeed | null>(null)
@@ -1576,9 +1578,13 @@
           {@render stat(tr('admin.competitions.sum.late'), lateCount, 'text-primary')}
         {/if}
         {@render stat(tr('admin.competitions.sum.scored'), counts.scored, 'text-positive')}
-        {@render stat(tr('admin.competitions.sum.notebookFailed'), counts.notebookFailed, 'text-danger')}
+        {#if !fileMode || counts.notebookFailed > 0}
+          {@render stat(tr('admin.competitions.sum.notebookFailed'), counts.notebookFailed, 'text-danger')}
+        {/if}
         {@render stat(tr('admin.competitions.sum.rejected'), counts.rejected, 'text-warning')}
-        {@render stat(tr('admin.competitions.sum.timedOut'), counts.timedOut, 'text-danger')}
+        {#if !fileMode || counts.timedOut > 0}
+          {@render stat(tr('admin.competitions.sum.timedOut'), counts.timedOut, 'text-danger')}
+        {/if}
         <p class="ml-auto max-w-[330px] text-right text-micro leading-snug text-muted">
           {live?.medianMs != null
             ? tr('admin.competitions.median', { span: spanWords(live.medianMs) })
@@ -1615,7 +1621,10 @@
         {:else if rows.length === 0}
           <EmptyState
             title={tr('admin.competitions.noSubmissions')}
-            hint={tr('admin.competitions.noSubmissionsHint', { link: `/k/${c.slug}` })}
+            hint={tr(
+              fileMode ? 'admin.competitions.noSubmissionsHintFile' : 'admin.competitions.noSubmissionsHint',
+              { link: `/k/${c.slug}` },
+            )}
           />
         {:else}
           <div class="feed-head admin-list-head">
@@ -1725,16 +1734,28 @@
                     class="row-menu admin-menu absolute right-0 top-full z-20 mt-1 w-[260px]"
                     onclick={(event) => event.stopPropagation()}
                   >
-                    <a
-                      role="menuitem"
-                      class="admin-menu-item"
-                      href={adminApi.submissionFileUrl(c.id, s.id, EXECUTED_NOTEBOOK_FILE)}
-                      target="_blank"
-                      rel="noreferrer"
-                      onclick={() => (openMenu = null)}
-                    >
-                      {tr('admin.competitions.menu.notebook')}
-                    </a>
+                    {#if fileMode}
+                      <a
+                        role="menuitem"
+                        class="admin-menu-item"
+                        href={adminApi.submissionAnswerUrl(c.id, s.id)}
+                        download
+                        onclick={() => (openMenu = null)}
+                      >
+                        {tr('admin.competitions.menu.downloadSubmission')}
+                      </a>
+                    {:else}
+                      <a
+                        role="menuitem"
+                        class="admin-menu-item"
+                        href={adminApi.submissionFileUrl(c.id, s.id, EXECUTED_NOTEBOOK_FILE)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onclick={() => (openMenu = null)}
+                      >
+                        {tr('admin.competitions.menu.notebook')}
+                      </a>
+                    {/if}
                     <button
                       type="button"
                       role="menuitem"
@@ -1746,17 +1767,19 @@
                     >
                       {tr('admin.competitions.menu.output')}
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="admin-menu-item"
-                      onclick={() => {
-                        openMenu = null
-                        void rerun(s.id)
-                      }}
-                    >
-                      {tr('admin.competitions.menu.rerun')}
-                    </button>
+                    {#if !fileMode}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="admin-menu-item"
+                        onclick={() => {
+                          openMenu = null
+                          void rerun(s.id)
+                        }}
+                      >
+                        {tr('admin.competitions.menu.rerun')}
+                      </button>
+                    {/if}
                     <button
                       type="button"
                       role="menuitem"
@@ -1857,7 +1880,9 @@
             </div>
           {/if}
 
-          <p class="admin-meta pt-3.5 {lateShown ? 'pb-1.5' : 'pb-3.5'}">{tr('admin.competitions.feedNote')}</p>
+          <p class="admin-meta pt-3.5 {lateShown ? 'pb-1.5' : 'pb-3.5'}">
+            {tr(fileMode ? 'admin.competitions.feedNoteFile' : 'admin.competitions.feedNote')}
+          </p>
           {#if lateShown}
             <p class="admin-meta pb-3.5">{tr('admin.competitions.lateFeedNote')}</p>
           {/if}

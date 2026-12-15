@@ -53,17 +53,18 @@
     notebookUrl: string
     /** Submissions are closed: the counted submission can no longer be changed. */
     frozen: boolean
+    fileMode?: boolean
     oncancel: (id: string) => void
     onchoose: (id: string) => void
   }
 
-  const { submission, live, best, counted = submission.chosen, ordinal = null, offQuota = false, sealed = null, canChoose = true, paused, now, busy, limitMs, notebookUrl, dependenciesSlug, frozen, oncancel, onchoose }: Props =
+  const { submission, live, best, counted = submission.chosen, ordinal = null, offQuota = false, sealed = null, canChoose = true, paused, now, busy, limitMs, notebookUrl, dependenciesSlug, frozen, fileMode = false, oncancel, onchoose }: Props =
     $props()
 
   let open = $state(false)
 
   const badge = $derived(submissionBadge(submission))
-  const words = $derived(rowWords({ submission, live, best, paused, now, phone: true }))
+  const words = $derived(rowWords({ submission, live, best, paused, now, phone: true, fileMode }))
   // Outside the standings, whatever the props say (SubmissionRow says why).
   const late = $derived(!!submission.late)
   const isCounted = $derived(counted && !late)
@@ -93,7 +94,13 @@
   const notebookWord = $derived(
     submission.notebook === null
       ? null
-      : tr(submission.notebook === 'sent' ? 'competitions.p.downloadSent' : 'competitions.p.downloadRun'),
+      : tr(
+          fileMode
+            ? 'competitions.p.downloadFile'
+            : submission.notebook === 'sent'
+              ? 'competitions.p.downloadSent'
+              : 'competitions.p.downloadRun',
+        ),
   )
   const running = $derived(submission.state === 'running')
   const queued = $derived(submission.state === 'queued')
@@ -168,12 +175,14 @@
     <div class="h-1 w-full bg-raised">
       <div
         class="h-1 bg-accent transition-[width] duration-500"
-        style="width: {live ? runProgress(live) : 5}%"
+        style="width: {live ? runProgress(live, fileMode) : 5}%"
       ></div>
     </div>
   {/if}
 
-  <SubmissionEnvironment execution={submission.execution} slug={dependenciesSlug} />
+  {#if !fileMode}
+    <SubmissionEnvironment execution={submission.execution} slug={dependenciesSlug} />
+  {/if}
 
   {#if blind && failed}
     {#if cellLine}
@@ -223,7 +232,7 @@
     </button>
   {/if}
 
-  {#if (open && failed && notebookWord) || (submission.state === 'scored' && submission.notebook === 'executed')}
+  {#if (open && failed && notebookWord) || (submission.state === 'scored' && (submission.notebook === 'executed' || (fileMode && submission.notebook !== null)))}
     <a class="self-start text-2xs text-accent-text underline" href={notebookUrl} download>
       {notebookWord}
     </a>

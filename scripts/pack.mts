@@ -264,6 +264,18 @@ const leaseBundle = await build({
 })
 collectExternal(leaseBundle.metafile)
 
+const mcpBundle = await build({
+  entryPoints: [path.join(root, 'cli/src/mcp.ts')],
+  outfile: path.join(appDir, 'cli/mcp.mjs'),
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  packages: 'external',
+  metafile: true,
+})
+collectExternal(mcpBundle.metafile)
+
 /*
  * The external names of the bundles must be found in the node_modules that
  * app/package.json will install. Today those are dotenv and better-sqlite3;
@@ -388,6 +400,7 @@ const parts = [
   'cli/colloq.mjs',
   'cli/launch.mjs',
   'cli/public-url-lease.mjs',
+  'cli/mcp.mjs',
   'server/dist',
   'server/assets',
   'web/dist',
@@ -408,6 +421,7 @@ writeJson(path.join(appDir, '.colloq-dist.json'), {
     cli: 'cli/colloq.mjs',
     launch: 'cli/launch.mjs',
     lease: 'cli/public-url-lease.mjs',
+    mcp: 'cli/mcp.mjs',
     server: 'server/dist/server.js',
     web: 'web/dist',
     kernel: 'kernel',

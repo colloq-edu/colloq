@@ -17,8 +17,10 @@ import {
   isTerminal,
   LIMITS,
   OUTPUT_POLICIES,
+  parseAnswerFile,
   parseSlug,
   slugRefusal,
+  SUBMISSION_KINDS,
   type BoardVisibility,
   type CompetitionLimits,
   type MetricDirection,
@@ -26,6 +28,7 @@ import {
   type PrivateRelease,
   type ScoringRule,
   type SlugRefusal,
+  type SubmissionKind,
   type SubmissionState,
 } from '@shared/competitions'
 import type { CompetitionCounts, CompetitionInput, OpenRefusal } from '@shared/competitions-api'
@@ -504,6 +507,7 @@ export type InputRefusal =
   | { field: 'slug'; why: SlugRefusal }
   | { field: 'title'; why: 'empty' }
   | { field: 'environment'; why: 'chars' }
+  | { field: 'answerFile'; why: 'invalid' }
   | { field: string; why: 'range'; min: number; max: number }
   | { field: string; why: 'value' }
   /** A video card for an environment that runs on the CPU (`gpuEnvironmentRefusal`). */
@@ -515,6 +519,7 @@ const CHOICES = {
   scoring: ['chosen', 'bestPublic', 'last'],
   boardVisibility: BOARD_VISIBILITIES,
   outputPolicy: OUTPUT_POLICIES,
+  submissionKind: SUBMISSION_KINDS,
 } as const
 
 /**
@@ -640,6 +645,20 @@ export function parseCompetitionInput(
     input.lateSubmissions = raw.lateSubmissions
   }
 
+  if (has('submissionKind')) {
+    const value = String(raw.submissionKind ?? '')
+    if (!(CHOICES.submissionKind as readonly string[]).includes(value)) {
+      return { refusal: { field: 'submissionKind', why: 'value' } }
+    }
+    input.submissionKind = value as SubmissionKind
+  }
+
+  if (has('answerFile')) {
+    const parsed = parseAnswerFile(String(raw.answerFile ?? ''))
+    if (!parsed) return { refusal: { field: 'answerFile', why: 'invalid' } }
+    input.answerFile = parsed
+  }
+
   if (has('outputPolicy')) {
     const value = String(raw.outputPolicy ?? '')
     if (!(CHOICES.outputPolicy as readonly string[]).includes(value)) {
@@ -684,9 +703,10 @@ export function parseCompetitionInput(
  */
 export function gpuEnvironmentRefusal(
   input: CompetitionInput,
-  current: { environment: string; limits: { gpu?: boolean } } | null,
+  current: { environment: string; submissionKind?: SubmissionKind; limits: { gpu?: boolean } } | null,
   needsGpu: (environment: string) => boolean,
 ): InputRefusal | null {
+  if ((input.submissionKind ?? current?.submissionKind) === 'file') return null
   if (input.environment === undefined && input.limits?.gpu === undefined) return null
   // A new competition is born on `base` (store.ts · createCompetition).
   const environment = input.environment ?? current?.environment ?? 'base'
@@ -784,9 +804,14 @@ export function scoreOrder<T extends QueueOrderRow>(
   waiting: readonly T[],
   running: RunningCounts,
   fresh: (row: T) => boolean,
+  firstScore: (row: T) => boolean = () => false,
 ): T[] {
   const fair = fairOrder(waiting, running)
-  return [...fair.filter(fresh), ...fair.filter((row) => !fresh(row))]
+  return [
+    ...fair.filter(fresh),
+    ...fair.filter((row) => !fresh(row) && firstScore(row)),
+    ...fair.filter((row) => !fresh(row) && !firstScore(row)),
+  ]
 }
 
 /** A lane's head as the two lanes are weighed against each other (laneHeadOrder). */

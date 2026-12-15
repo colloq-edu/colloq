@@ -324,6 +324,47 @@ export function quizPlayPath(pin: string | null): string {
   return pin !== null && QUIZ_PIN_RE.test(pin) ? `/q/${pin}` : '/q'
 }
 
+/*
+ * Trainers & Tests: `/t/<slug>`, `/t/<slug>/<ordinal>` (1-based task number,
+ * e.g. `/t/numpy-100/35`), `/t/<slug>/leaderboard`, `/t/<slug>/leaderboard/screen`.
+ * Kept free of `@shared/*` imports so the cold entry bundle stays minimal.
+ */
+const TRAINER_PATH =
+  /^\/t\/([a-z0-9-]{1,64})(?:\/(\d{1,3}|leaderboard(?:\/screen)?))?\/?$/
+
+export type TrainerView = 'tasks' | 'leaderboard' | 'screen'
+
+export interface TrainerRoute {
+  slug: string
+  view: TrainerView
+  /** 1-based item ordinal when addressed directly (`/t/numpy-100/35`), else `null`. */
+  ordinal: number | null
+}
+
+export function readTrainerRoute(path: string): TrainerRoute | null {
+  const match = TRAINER_PATH.exec(path)
+  if (!match) return null
+  const slug = match[1]
+  if (slug === 't' || slug === 'new' || slug === 'api' || slug === 'admin') return null
+  if (slug.startsWith('-') || slug.endsWith('-')) return null
+  const tail = match[2]
+  if (tail === undefined) return { slug, view: 'tasks', ordinal: null }
+  if (tail === 'leaderboard') return { slug, view: 'leaderboard', ordinal: null }
+  if (tail === 'leaderboard/screen') return { slug, view: 'screen', ordinal: null }
+  const n = Number(tail)
+  if (!Number.isInteger(n) || n < 1 || n > 150) return null
+  return { slug, view: 'tasks', ordinal: n }
+}
+
+export function trainerRoutePath(route: TrainerRoute): string {
+  const base = `/t/${route.slug}`
+  if (route.view === 'tasks') {
+    return route.ordinal !== null ? `${base}/${route.ordinal}` : base
+  }
+  if (route.view === 'screen') return `${base}/leaderboard/screen`
+  return `${base}/leaderboard`
+}
+
 /** The teacher panel: it parses its own sub-addresses itself. */
 export function isAdminPath(path: string): boolean {
   return path === '/admin' || path.startsWith('/admin/')

@@ -38,14 +38,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { tr } from '@shared/i18n'
-import type { Competition } from '@shared/competitions'
+import { competitionAnswerFile, isFileCompetition, type Competition } from '@shared/competitions'
 import type { BaselineView, FileView, SealedFileView, SplitView } from '@shared/competitions-api'
 import type { DependencyPolicy, EnvironmentRevision } from '@shared/dependencies'
 import { config } from '../config.js'
 import { crc32, crc32OfFile } from '../publish/page-files.js'
 import { diskZipPlan, type ZipPlan } from '../publish/zip.js'
 import { METRIC_NAME } from './docker-runner.js'
-import { baselineDir, NOTEBOOK_FILE, openDir, sealedDir } from './storage.js'
+import { baselineDir, baselineFileName, NOTEBOOK_FILE, openDir, sealedDir } from './storage.js'
 
 /** What the archive is made of: the editor's own view of the competition, and what its page names around it. */
 export interface MaterialsInput {
@@ -140,8 +140,10 @@ export function materialsSettings(input: MaterialsInput): Record<string, unknown
     scoring: c.scoring,
     boardVisibility: c.boardVisibility ?? 'public',
     lateSubmissions: c.lateSubmissions === true,
+    submissionKind: c.submissionKind ?? 'notebook',
+    answerFile: competitionAnswerFile(c),
     outputPolicy: c.outputPolicy ?? 'brief',
-    dependencies: { enabled: input.dependencies.enabled, maxDownloadBytes: input.dependencies.maxDownloadBytes },
+    dependencies: { enabled: !isFileCompetition(c) && input.dependencies.enabled, maxDownloadBytes: input.dependencies.maxDownloadBytes },
     files: {
       data: input.openFiles.map((file) => ({ name: file.name, bytes: file.bytes, rows: file.rows })),
       hidden: input.sealedFiles.map((file) => ({ name: file.name, bytes: file.bytes, rows: file.rows, replaces: file.replaces })),
@@ -149,7 +151,7 @@ export function materialsSettings(input: MaterialsInput): Record<string, unknown
       answers: input.hiddenFiles.map((file) => ({ name: file.name, rows: file.rows, columns: file.columns, included: false })),
       solution: input.baseline
         ? {
-            file: MATERIALS_PATHS.baseline,
+            file: `solution/${baselineFileName(c)}`,
             cells: input.baseline.cells,
             state: input.baseline.state,
             publicScore: input.baseline.publicScore,
@@ -179,7 +181,8 @@ export function materialsReadme(input: MaterialsInput, parts: readonly string[])
   lines.push(line(MATERIALS_PATHS.settings, 'server.competitions.materials.settings'))
   if (has(MATERIALS_PATHS.metric)) lines.push(line(MATERIALS_PATHS.metric, 'server.competitions.materials.metric'))
   if (has(MATERIALS_PATHS.packages)) lines.push(line(MATERIALS_PATHS.packages, 'server.competitions.materials.packages'))
-  if (has(MATERIALS_PATHS.baseline)) lines.push(line(MATERIALS_PATHS.baseline, 'server.competitions.materials.baseline'))
+  const baselineArchivePath = `solution/${baselineFileName(c)}`
+  if (has(baselineArchivePath)) lines.push(line(baselineArchivePath, 'server.competitions.materials.baseline'))
   if (has(MATERIALS_PATHS.data)) lines.push(line(`${MATERIALS_PATHS.data}/`, 'server.competitions.materials.data'))
   if (has(MATERIALS_PATHS.hidden)) lines.push(line(`${MATERIALS_PATHS.hidden}/`, 'server.competitions.materials.hidden'))
   lines.push('', tr('server.competitions.materials.notInside'), '')
@@ -231,7 +234,8 @@ export async function materialsZipPlan(input: MaterialsInput): Promise<Materials
   if (c.metric.code.trim()) parts.push(textPart(MATERIALS_PATHS.metric, c.metric.code.endsWith('\n') ? c.metric.code : `${c.metric.code}\n`))
   if (input.revision) parts.push(textPart(MATERIALS_PATHS.packages, packagesText(input.revision)))
   if (input.baseline) {
-    const baseline = await diskPart(MATERIALS_PATHS.baseline, path.join(baselineDir(c.id), NOTEBOOK_FILE))
+    const file = baselineFileName(c)
+    const baseline = await diskPart(`solution/${file}`, path.join(baselineDir(c.id), file))
     if (baseline) parts.push(baseline)
   }
   /*

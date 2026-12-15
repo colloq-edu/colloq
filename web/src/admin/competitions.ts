@@ -646,9 +646,42 @@ export function applyPreset(current: MetricDraft, name: string, columns: AnswerC
   return next
 }
 
+/**
+ * Starter template for non-CSV file competitions (`score_files(solution, submission)`).
+ *
+ * Uses `colloq_metric.split_ids(ids)` so the competition's public percentage and
+ * recorded split seed split any keyed dictionary/JSON/archive deterministically.
+ */
+export function filePresetCode(): string {
+  return [
+    'import json',
+    'from pathlib import Path',
+    'from colloq_metric import ParticipantVisibleError, split_ids',
+    '',
+    'def score_files(solution: Path, submission: Path) -> dict[str, float]:',
+    '    truth = json.loads(solution.read_text(encoding="utf-8"))',
+    '    try:',
+    '        preds = json.loads(submission.read_text(encoding="utf-8"))',
+    '    except Exception as exc:',
+    '        raise ParticipantVisibleError(f"Could not read JSON: {exc}")',
+    '    if not isinstance(preds, dict):',
+    '        raise ParticipantVisibleError("Expected a JSON object mapping id -> value.")',
+    '    missing = set(truth) - set(preds)',
+    '    if missing:',
+    '        raise ParticipantVisibleError(f"Missing predictions for {len(missing)} ids.")',
+    '    public_ids, private_ids = split_ids(sorted(truth))',
+    '    def acc(keys: list[str]) -> float:',
+    '        return sum(float(preds[k] == truth[k]) for k in keys) / len(keys)',
+    '    return {"public": acc(public_ids), "private": acc(private_ids)}',
+    '',
+  ].join('\n')
+}
+
 /** Code that matches some template exactly — so it belongs to nobody. */
 export function isUntouchedPreset(code: string, columns: AnswerColumns): boolean {
-  return METRIC_PRESETS.some((preset) => presetCode(preset.name, columns).trim() === code.trim())
+  const trimmed = code.trim()
+  if (trimmed === filePresetCode().trim()) return true
+  return METRIC_PRESETS.some((preset) => presetCode(preset.name, columns).trim() === trimmed)
 }
 
 /* ---------------------------------------------------------- A3 summary */

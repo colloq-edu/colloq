@@ -583,6 +583,7 @@ export function scoreArgs(opts: {
   outDir: string
   limits: StepLimits
   solutionFile: string
+  submissionFile?: string
   metricFile: string
   idColumn: string
   publicPercent: number
@@ -614,6 +615,8 @@ export function scoreArgs(opts: {
     'PYTHONDONTWRITEBYTECODE=1',
     '-e',
     `COMP_SOLUTION=/secret/${opts.solutionFile}`,
+    '-e',
+    `COMP_SUBMISSION=/submission/${opts.submissionFile ?? SUBMISSION_NAME}`,
     '-e',
     `COMP_METRIC=/secret/${opts.metricFile}`,
     '-e',
@@ -1360,7 +1363,8 @@ export class DockerCompetitionRunner implements CompetitionRunner {
       submissionDir: request.submissionDir,
       outDir: request.outDir,
       limits: request.limits,
-      solutionFile: SOLUTION_NAME,
+      solutionFile: request.solutionFile ?? SOLUTION_NAME,
+      submissionFile: request.submissionFile ?? SUBMISSION_NAME,
       metricFile: METRIC_NAME,
       idColumn: DEFAULT_ID_COLUMN,
       publicPercent: request.competition.publicPercent,

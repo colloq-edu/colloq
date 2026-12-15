@@ -14,7 +14,7 @@
    */
   import type { Snippet } from 'svelte'
   import { tr } from '@shared/i18n'
-  import { countedSubmission, compareScores, type EntrantSubmission } from '@shared/competitions'
+  import { countedSubmission, compareScores, isFileCompetition, type EntrantSubmission } from '@shared/competitions'
   import type {
     EntrantBoardLine,
     EntrantCompetitionView,
@@ -109,7 +109,8 @@
   )
   const counted = $derived(countedRow?.id ?? null)
   const frozen = $derived(mine.accepting !== 'open')
-  const limitMs = $derived(view.competition.limits.wallSeconds * 1000)
+  const fileMode = $derived(isFileCompetition(view.competition))
+  const limitMs = $derived((fileMode ? 60 : view.competition.limits.wallSeconds) * 1000)
   /*
    * After the deadline the header says which submission the closed pick left
    * counting (C1): the buttons are gone, and without the sentence a person
@@ -225,7 +226,9 @@
       </header>
 
       {#if rows.length === 0}
-        <p class="py-6 text-ui text-muted">{tr('competitions.p.noSubmissions')}</p>
+        <p class="py-6 text-ui text-muted">
+          {tr(fileMode ? 'competitions.p.noFileSubmissions' : 'competitions.p.noSubmissions')}
+        </p>
       {/if}
 
       {#each rows.slice(0, shown) as submission, index (submission.id)}
@@ -259,6 +262,7 @@
             {limitMs}
             notebookUrl={notebookUrl(submission.id)}
             {frozen}
+            {fileMode}
             {oncancel}
             {onchoose}
           />
@@ -281,6 +285,7 @@
             {limitMs}
             notebookUrl={notebookUrl(submission.id)}
             {frozen}
+            {fileMode}
             {oncancel}
             {onchoose}
           />
