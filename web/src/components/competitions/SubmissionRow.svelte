@@ -55,17 +55,18 @@
     notebookUrl: string
     /** Submissions are closed: the counted submission can no longer be changed. */
     frozen: boolean
+    fileMode?: boolean
     oncancel: (id: string) => void
     onchoose: (id: string) => void
   }
 
-  const { submission, live, best, counted = submission.chosen, ordinal = null, offQuota = false, sealed = null, freeNote = '', lateNote = null, canChoose = true, paused, now, busy, limitMs, notebookUrl, dependenciesSlug, frozen, oncancel, onchoose }: Props =
+  const { submission, live, best, counted = submission.chosen, ordinal = null, offQuota = false, sealed = null, freeNote = '', lateNote = null, canChoose = true, paused, now, busy, limitMs, notebookUrl, dependenciesSlug, frozen, fileMode = false, oncancel, onchoose }: Props =
     $props()
 
   let open = $state(false)
 
   const badge = $derived(submissionBadge(submission))
-  const words = $derived(rowWords({ submission, live, best, paused, now }))
+  const words = $derived(rowWords({ submission, live, best, paused, now, fileMode }))
   /*
    * A late submission is outside the standings: never "counted", never
    * "Count this one", whatever the props say. The chip beside the name goes
@@ -92,7 +93,13 @@
   const notebookWord = $derived(
     submission.notebook === null
       ? null
-      : tr(submission.notebook === 'sent' ? 'competitions.p.downloadSent' : 'competitions.p.downloadRun'),
+      : tr(
+          fileMode
+            ? 'competitions.p.downloadFile'
+            : submission.notebook === 'sent'
+              ? 'competitions.p.downloadSent'
+              : 'competitions.p.downloadRun',
+        ),
   )
   const running = $derived(submission.state === 'running')
   const queued = $derived(submission.state === 'queued')
@@ -190,7 +197,9 @@
           </span>
         {/if}
       </span>
-      <SubmissionEnvironment execution={submission.execution} slug={dependenciesSlug} />
+      {#if !fileMode}
+        <SubmissionEnvironment execution={submission.execution} slug={dependenciesSlug} />
+      {/if}
       {#each words.lines as line, index (index)}
         <span class="text-micro leading-[18px] text-muted">{line}</span>
       {/each}
@@ -201,7 +210,11 @@
            (a validation score it printed, a warning) are worth a look too. A
            blind one has no outputs to show: its link hands out the notebook
            as it was sent, and says so. -->
-      {#if submission.state === 'scored' && submission.notebook === 'executed'}
+      {#if submission.state === 'scored' && fileMode && submission.notebook !== null}
+        <a class="self-start text-micro leading-[18px] text-accent-text hover:underline" href={notebookUrl} download>
+          {tr('competitions.p.downloadFile')}
+        </a>
+      {:else if submission.state === 'scored' && submission.notebook === 'executed'}
         <a class="self-start text-micro leading-[18px] text-accent-text hover:underline" href={notebookUrl} download>
           {tr('competitions.p.downloadRun')}
         </a>
@@ -273,10 +286,10 @@
       <div class="h-1 w-full bg-raised">
         <div
           class="h-1 bg-accent transition-[width] duration-500"
-          style="width: {live ? runProgress(live) : 5}%"
+          style="width: {live ? runProgress(live, fileMode) : 5}%"
         ></div>
       </div>
-      <StageStrip state={submission.state} stage={live?.stage ?? submission.stage} />
+      <StageStrip state={submission.state} stage={live?.stage ?? submission.stage} {fileMode} />
     </div>
   {/if}
 

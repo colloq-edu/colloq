@@ -13,6 +13,7 @@
    * the notes in the room go through.
    */
   import { tr } from '@shared/i18n'
+  import { answerExtension, isFileCompetition } from '@shared/competitions'
   import { loadRenderers, renderers } from '@/lib/render.svelte'
   import { gpuCondition, sealedTarget } from '@/lib/competition-words'
   import type { EntrantCompetitionView } from '@shared/competitions-entrant'
@@ -39,6 +40,8 @@
   const target = $derived(sealedTarget(view))
   /** The card a run gets («срез ≈ 6 ГБ · cuda:0»); null — the notebook runs on the CPU. */
   const gpu = $derived(gpuCondition(view))
+  const fileMode = $derived(isFileCompetition(view.competition))
+  const answerExt = $derived(answerExtension(view.competition))
 </script>
 
 <div class="flex flex-col gap-8 xl:flex-row xl:gap-12">
@@ -57,8 +60,8 @@
       <p class="text-ui text-muted">{tr('competitions.p.noDescription')}</p>
     {/if}
 
-    <DataFiles files={view.files} sealedFiles={view.sealedFiles ?? []} {fileUrl} {zipUrl} />
-    {#if target}
+    <DataFiles files={view.files} sealedFiles={view.sealedFiles ?? []} {fileUrl} {zipUrl} {fileMode} {answerExt} />
+    {#if target && !fileMode}
       <HowChecked competition={view.competition} {target} {gpu} />
     {/if}
   </div>

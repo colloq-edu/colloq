@@ -11,7 +11,12 @@
    * server holds (Paper 15 · G4).
    */
   import { tr } from '@shared/i18n'
-  import type { CompetitionPublic } from '@shared/competitions'
+  import {
+    competitionAnswerFile,
+    isFileCompetition,
+    LIMITS,
+    type CompetitionPublic,
+  } from '@shared/competitions'
   import type { EntrantSealedFile } from '@shared/competitions-entrant'
   import EnvironmentLink from '@/components/ui/EnvironmentLink.svelte'
   import { rowsWords, sealedTarget } from '@/lib/competition-words'
@@ -74,8 +79,21 @@
    * Without one the six rows say it all (the owner took out the general
    * reminders on 4 Oct 2026).
    */
+  const fileMode = $derived(isFileCompetition(competition))
+  const answerFile = $derived(competitionAnswerFile(competition))
+  const maxFileMb = Math.round(LIMITS.submissionBytes / (1024 * 1024))
+  const scoringWords = $derived(
+    tr(
+      competition.scoring === 'bestPublic'
+        ? 'competitions.p.condScoringBest'
+        : competition.scoring === 'last'
+          ? 'competitions.p.condScoringLast'
+          : 'competitions.p.condScoringChosen',
+    ),
+  )
+
   const note = $derived(
-    target
+    !fileMode && target
       ? [
           tr(target.replaces ? 'competitions.p.conditionsSealedSwap' : 'competitions.p.conditionsSealedAdd', {
             file: target.file,
@@ -87,34 +105,49 @@
       : '',
   )
 
-  const rows: { label: string; value: string; environment?: boolean; sealed?: boolean; gpu?: boolean }[] = $derived([
-    {
-      label: tr('competitions.p.condTime'),
-      value: tr('competitions.p.condTimeValue', {
-        count: Math.max(1, Math.round(competition.limits.wallSeconds / 60)),
-      }),
-    },
-    {
-      label: tr('competitions.p.condMachine'),
-      value: tr('competitions.p.condMachineValue', {
-        memory: tr('competitions.p.gigabytes', {
-          count: Math.round((competition.limits.memoryMb / 1024) * 10) / 10,
-        }),
-        cores: tr('competitions.p.cores', { count: competition.limits.cpus }),
-      }),
-    },
-    // Under the machine it shares the check with (Paper 15 · G4): the card is
-    // the one condition a GPU notebook is written for.
-    ...(gpu ? [{ label: tr('competitions.p.condGpu'), value: gpu, gpu: true }] : []),
-    { label: tr('competitions.p.condInternet'), value: tr('competitions.p.condNo') },
-    { label: tr('competitions.p.condEnvironment'), value: competition.environment, environment: true },
-    { label: tr('competitions.p.condData'), value: tr('competitions.p.condDataValue') },
-    ...sealedRows,
-    { label: tr('competitions.p.condAnswer'), value: 'submission.csv' },
-    ...(competition.limits.perDay > 0
-      ? [{ label: tr('competitions.p.condPerDay'), value: String(competition.limits.perDay) }]
-      : []),
-  ])
+  const rows: { label: string; value: string; environment?: boolean; sealed?: boolean; gpu?: boolean }[] = $derived(
+    fileMode
+      ? [
+          { label: tr('competitions.p.condFormat'), value: answerFile },
+          { label: tr('competitions.p.condFileSize'), value: tr('competitions.p.condFileSizeValue', { mb: maxFileMb }) },
+          { label: tr('competitions.p.condScoring'), value: scoringWords },
+          {
+            label: tr('competitions.p.condPublicShare'),
+            value: tr('competitions.p.condPublicShareValue', { percent: competition.publicPercent }),
+          },
+          ...(competition.limits.perDay > 0
+            ? [{ label: tr('competitions.p.condPerDay'), value: String(competition.limits.perDay) }]
+            : []),
+        ]
+      : [
+          {
+            label: tr('competitions.p.condTime'),
+            value: tr('competitions.p.condTimeValue', {
+              count: Math.max(1, Math.round(competition.limits.wallSeconds / 60)),
+            }),
+          },
+          {
+            label: tr('competitions.p.condMachine'),
+            value: tr('competitions.p.condMachineValue', {
+              memory: tr('competitions.p.gigabytes', {
+                count: Math.round((competition.limits.memoryMb / 1024) * 10) / 10,
+              }),
+              cores: tr('competitions.p.cores', { count: competition.limits.cpus }),
+            }),
+          },
+          // Under the machine it shares the check with (Paper 15 · G4): the card is
+          // the one condition a GPU notebook is written for.
+          ...(gpu ? [{ label: tr('competitions.p.condGpu'), value: gpu, gpu: true }] : []),
+          { label: tr('competitions.p.condInternet'), value: tr('competitions.p.condNo') },
+          { label: tr('competitions.p.condEnvironment'), value: competition.environment, environment: true },
+          { label: tr('competitions.p.condData'), value: tr('competitions.p.condDataValue') },
+          ...sealedRows,
+          { label: tr('competitions.p.condAnswer'), value: answerFile },
+          ...(competition.limits.perDay > 0
+            ? [{ label: tr('competitions.p.condPerDay'), value: String(competition.limits.perDay) }]
+            : []),
+        ],
+  )
 </script>
 
 <section class="flex flex-col gap-3">

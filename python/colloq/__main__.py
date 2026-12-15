@@ -333,7 +333,7 @@ def main() -> int:
         )
     node = find_node()
     arguments = sys.argv[1:]
-    if not arguments or not set(arguments) & TELLING:
+    if (not arguments or not set(arguments) & TELLING) and arguments[:1] != ["mcp"]:
         ensure_modules(node)
 
     environment = dict(os.environ)

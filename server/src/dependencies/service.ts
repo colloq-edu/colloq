@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
 import { db } from '../db.js'
-import { submissionsOpen, type Competition, type Submission } from '@shared/competitions'
+import { competitionAnswerFile, isFileCompetition, submissionsOpen, type Competition, type Submission } from '@shared/competitions'
 import { DEPENDENCY_ERROR_KEYS, DEPENDENCY_LIMITS, dependencyActive, type AdminDependencyOverview, type DependencyBundle, type DependencyOverview, type EnvironmentRevision } from '@shared/dependencies'
 import { getCompetition, getEntrant, joinedAt, listEntrantSubmissions, acceptSubmission, attemptsLeft, intakePlan, leftToday } from '../competitions/store.js'
 import { pastGrace } from '../competitions/results.js'
@@ -72,10 +72,12 @@ export async function executionRevision(c:Competition,needs:CompetitionNeeds={})
  */
 const basePinnable=(execution:{available:boolean;code:string}):boolean=>execution.available||execution.code==='gpu_unavailable'
 export async function dependencyOverview(c:Competition,eid:string):Promise<DependencyOverview>{
+ const fileMode=isFileCompetition(c)
  const retained=retainedRevision(c)
- const capabilities=await competitionCapabilities(c.environment,competitionBackend()==='broker'?undefined:retained?.imageDigest,{gpu:c.limits.gpu===true})
+ const capabilities=await competitionCapabilities(c.environment,competitionBackend()==='broker'?undefined:retained?.imageDigest,fileMode?{}:{gpu:c.limits.gpu===true})
  const revision=basePinnable(capabilities.execution)?await executionRevision(c).catch(()=>retained):retained
- return {capabilities,policy:store.policyOf(c.id),revision,draft:store.draftOf(c.id,eid),bundles:store.listBundles(c.id,eid),joined:hasJoined(c.id,eid),quota:store.preparationQuota(eid),memoryMb:c.limits.memoryMb}
+ const policy=store.policyOf(c.id)
+ return {capabilities,policy:fileMode?{...policy,enabled:false}:policy,revision,draft:store.draftOf(c.id,eid),bundles:fileMode?[]:store.listBundles(c.id,eid),joined:hasJoined(c.id,eid),quota:store.preparationQuota(eid),memoryMb:c.limits.memoryMb}
 }
 export async function adminDependencyOverview(c:Competition):Promise<AdminDependencyOverview>{
  const retained=retainedRevision(c)
@@ -89,6 +91,7 @@ export function ownBundle(c:string,eid:string,bid:string):DependencyBundle{
  return b
 }
 export async function prepareBundle(c:Competition,eid:string,text:string):Promise<DependencyBundle>{
+ if(isFileCompetition(c))throw new store.DependencyStoreError('dependency_disabled',403)
  if(!hasJoined(c.id,eid))throw new store.DependencyStoreError('dependency_join',403)
  if(!store.policyOf(c.id).enabled)throw new store.DependencyStoreError('dependency_disabled',403)
  // A URL or a pip option is refused at once, before the runtime probes below can answer something else first.
@@ -132,7 +135,9 @@ export function publicExecution(submission:Submission,environmentName:string):Su
  */
 export const acceptPinnedSubmission=db.transaction((c:Competition,eid:string,fileName:string,bytes:number,revision:EnvironmentRevision|null,bundleId:string|null,options:{baseline?:boolean;startedAt?:number}={}):Submission&{replaced:Submission|null}=>{
  const current=getCompetition(c.id)
- if(!current||current.environment!==c.environment)throw new store.DependencyStoreError('dependency_revision')
+ if(!current||current.environment!==c.environment||isFileCompetition(current)!==isFileCompetition(c)||competitionAnswerFile(current)!==competitionAnswerFile(c))throw new store.DependencyStoreError('dependency_revision')
+ const fileMode=isFileCompetition(current)
+ if(fileMode&&bundleId)throw new store.DependencyStoreError('dependency_disabled',403)
  let replaced:Submission|null=null
  let late=false
  const now=Date.now()
@@ -152,8 +157,8 @@ export const acceptPinnedSubmission=db.transaction((c:Competition,eid:string,fil
   options={...options,startedAt}
  }
  if(revision&&store.competitionRevision(c.id)?.id!==revision.id)throw new store.DependencyStoreError('dependency_revision')
- store.assertUsableBundle(c.id,eid,revision?.id??'',bundleId)
- const submission=acceptSubmission({competitionId:c.id,entrantId:eid,fileName,bytes,replaces:replaced?.id??null,late,sentAt:options.startedAt??now})
+ if(!fileMode)store.assertUsableBundle(c.id,eid,revision?.id??'',bundleId)
+ const submission=acceptSubmission({competitionId:c.id,entrantId:eid,fileName,bytes,replaces:replaced?.id??null,late,sentAt:options.startedAt??now,kind:fileMode?'metric':'notebook'})
  store.bindSubmission(submission.id,revision?.id??null,bundleId,revision===null)
  return {...publicExecution(submission,c.environment),replaced}
 })

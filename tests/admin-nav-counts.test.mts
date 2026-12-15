@@ -26,6 +26,7 @@ test('the rail asks for the active tab’s count unless that tab’s list is on 
     '/admin/competitions',
     '/admin/contests',
     '/admin/quizzes',
+    '/admin/trainers',
     '/admin/environments',
     '/admin/teachers',
   ]) {
@@ -35,4 +36,5 @@ test('the rail asks for the active tab’s count unless that tab’s list is on 
   assert.ok(!lists.includes('/admin/competitions/'), 'a deep address counts as a list')
   assert.ok(!lists.includes('/admin/contests/'), 'a single contest is not its list either')
   assert.ok(!lists.includes('/admin/quizzes/'), 'nor is a quiz or one of its runs')
+  assert.ok(!lists.includes('/admin/trainers/'), 'nor is a single trainer')
 })

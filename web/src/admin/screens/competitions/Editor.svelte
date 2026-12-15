@@ -33,9 +33,13 @@
   import { cn, formatBytes } from '@/lib/utils'
   import { loadRenderers, renderers } from '@/lib/render.svelte'
   import {
+    answerExtension,
     competitionPath,
+    DEFAULT_ANSWER_FILE,
     failedAttemptsCeiling,
+    isCsvAnswer,
     LIMITS,
+    parseAnswerFile,
     parseSlug,
     slugRefusal,
     type BoardVisibility,
@@ -44,6 +48,7 @@
     type OutputPolicy,
     type PrivateRelease,
     type ScoringRule,
+    type SubmissionKind,
   } from '@shared/competitions'
   import type { AdminEnvironment, EnvironmentsState, InstanceResources } from '@shared/admin'
   import type { Course } from '@shared/publish'
@@ -57,6 +62,7 @@
     applyPreset,
     columnsCheck,
     count,
+    filePresetCode,
     isUntouchedPreset,
     METRIC_PRESETS,
     metricNumber,
@@ -136,6 +142,8 @@
   let outputPolicy = $state<OutputPolicy>('brief')
   /** «Курс»: '' is «Без курса». */
   let courseId = $state('')
+  let submissionKind = $state<SubmissionKind>('notebook')
+  let answerFile = $state(DEFAULT_ANSWER_FILE)
 
   $effect(() => {
     const open = view.competition
@@ -159,7 +167,23 @@
     lateSubmissions = open.lateSubmissions ?? false
     outputPolicy = open.outputPolicy ?? 'brief'
     courseId = open.courseId ?? ''
+    submissionKind = open.submissionKind ?? 'notebook'
+    answerFile = open.answerFile || DEFAULT_ANSWER_FILE
   })
+
+  const fileMode = $derived(submissionKind === 'file')
+  const kindLocked = $derived(!draftState || view.counts.submissions > 0)
+  const normalizedAnswerFile = $derived(answerFile.trim() || DEFAULT_ANSWER_FILE)
+  const currentExt = $derived(answerExtension({ answerFile: normalizedAnswerFile }))
+  const csvMode = $derived(!fileMode || isCsvAnswer({ answerFile: normalizedAnswerFile }))
+
+  const ANSWER_FILE_EXAMPLES = [
+    { ext: '.csv', file: 'submission.csv' },
+    { ext: '.json', file: 'predictions.json' },
+    { ext: '.txt', file: 'answers.txt' },
+    { ext: '.zip', file: 'masks.zip' },
+    { ext: '.parquet', file: 'submission.parquet' },
+  ] as const
 
   /**
    * A moment into what `datetime-local` understands, and back.
@@ -214,6 +238,15 @@
         })
       return null
     }
+    let cleanAnswerFile: string | undefined
+    if (!kindLocked && submissionKind === 'file') {
+      const parsed = parseAnswerFile(normalizedAnswerFile)
+      if (!parsed) {
+        errorText = () => tr('competitions.refusal.answerFileInvalid')
+        return null
+      }
+      cleanAnswerFile = parsed
+    }
     return {
       slug: address,
       title: title.trim(),
@@ -231,6 +264,12 @@
       lateSubmissions,
       outputPolicy,
       courseId: courseId || null,
+      ...(!kindLocked
+        ? {
+            submissionKind,
+            ...(submissionKind === 'file' && cleanAnswerFile ? { answerFile: cleanAnswerFile } : {}),
+          }
+        : {}),
     }
   }
 
@@ -279,10 +318,41 @@
     if (fresh) onview(fresh)
   }
 
+  async function syncDraftKindIfNeeded(id: string): Promise<boolean> {
+    if (kindLocked) return true
+    const savedKind = c.submissionKind ?? 'notebook'
+    const savedAnswer = c.answerFile || DEFAULT_ANSWER_FILE
+    if (submissionKind === savedKind && (submissionKind !== 'file' || normalizedAnswerFile === savedAnswer)) {
+      return true
+    }
+    let cleanAnswer: string | undefined
+    if (submissionKind === 'file') {
+      const parsed = parseAnswerFile(normalizedAnswerFile)
+      if (!parsed) {
+        errorAt = 'form'
+        errorText = () => tr('competitions.refusal.answerFileInvalid')
+        return false
+      }
+      cleanAnswer = parsed
+    }
+    const updated = await act(() =>
+      adminApi.updateCompetition(id, {
+        submissionKind,
+        ...(cleanAnswer ? { answerFile: cleanAnswer } : {}),
+      }),
+    )
+    if (!updated) return false
+    onview(updated)
+    return true
+  }
+
   async function upload(files: FileList | null, what: 'data' | 'solution' | 'baseline'): Promise<void> {
     const id = c.id
     const list = [...(files ?? [])]
     if (list.length === 0) return
+    if (what === 'solution' || what === 'baseline') {
+      if (!(await syncDraftKindIfNeeded(id))) return
+    }
     const fresh = await act(() => {
       if (what === 'data') return adminApi.uploadCompetitionData(id, list)
       if (what === 'solution') return adminApi.uploadCompetitionSolution(id, list[0])
@@ -360,10 +430,11 @@
     if (fresh) onview(fresh)
   }
 
-  /** Checking the sample notebook: it goes into the shared queue as a real submission. */
+  /** Checking the sample notebook or sample answer file: it goes into the shared queue as a real submission. */
   async function checkBaseline(): Promise<void> {
     if (view.capabilities?.execution.available === false) return
     const id = c.id
+    if (fileMode && !(await save())) return
     const started = await act(() => adminApi.checkCompetitionBaseline(id))
     if (started) await refresh(id)
   }
@@ -713,6 +784,43 @@
     metricCode = next.code
   }
 
+  function pickRawFilesPreset(): void {
+    if (metricCode.trim() === '' || isUntouchedPreset(metricCode, columns)) {
+      metricCode = filePresetCode()
+    }
+  }
+
+  function syncMetricTemplateForAnswerFile(nextFile: string): void {
+    if (submissionKind !== 'file') return
+    const raw = !isCsvAnswer({ answerFile: nextFile.trim() || DEFAULT_ANSWER_FILE })
+    if (raw && (metricCode.trim() === '' || isUntouchedPreset(metricCode, columns))) {
+      metricCode = filePresetCode()
+    }
+  }
+
+  function pickSubmissionKind(next: SubmissionKind): void {
+    if (kindLocked || next === submissionKind) return
+    if (next === 'file' && sealedFiles.length > 0) {
+      errorAt = 'form'
+      errorText = () => tr('competitions.refusal.sealedInFileMode')
+      return
+    }
+    submissionKind = next
+    if (next === 'file') {
+      if (limits.gpu === true) limits.gpu = false
+      if (limits.perDay > 5 && limits.perDay === c.limits.perDay) {
+        limits.perDay = 5
+      }
+    }
+    syncMetricTemplateForAnswerFile(answerFile)
+  }
+
+  function setAnswerFileExample(exampleFile: string): void {
+    if (kindLocked) return
+    answerFile = exampleFile
+    syncMetricTemplateForAnswerFile(exampleFile)
+  }
+
   /* ---------------------------------------------------------- description */
 
   let previewing = $state(false)
@@ -812,6 +920,78 @@
         </span>
       </label>
 
+      <div class="flex flex-col gap-2.5 border border-line bg-surface/50 px-3.5 py-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span class="{HEAD} shrink-0">{tr('admin.competitions.kindHead')}</span>
+          <div class="min-w-[280px] shrink-0">
+            <Choice
+              size="lg"
+              disabled={kindLocked}
+              options={[
+                { value: 'notebook', label: tr('admin.competitions.kindNotebook') },
+                { value: 'file', label: tr('admin.competitions.kindFile') },
+              ]}
+              value={submissionKind}
+              onchange={(value) => pickSubmissionKind(value as SubmissionKind)}
+            />
+          </div>
+        </div>
+        {#if fileMode}
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="{HEAD} shrink-0">{tr('admin.competitions.answerFileLabel')}</span>
+            <input
+              class="field w-[190px] font-mono text-2xs"
+              aria-label={tr('admin.competitions.answerFileLabel')}
+              maxlength={LIMITS.fileName}
+              disabled={kindLocked}
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              bind:value={answerFile}
+              onchange={() => syncMetricTemplateForAnswerFile(answerFile)}
+            />
+            {#if !kindLocked}
+              <div class="flex flex-wrap items-center gap-1.5">
+                {#each ANSWER_FILE_EXAMPLES as preset (preset.ext)}
+                  <button
+                    type="button"
+                    class={cn(
+                      'border px-2 py-0.5 font-mono text-micro transition-colors duration-100',
+                      currentExt === preset.ext
+                        ? 'border-primary bg-primary text-primary-ink'
+                        : 'border-line bg-canvas text-muted hover:border-faint hover:text-ink',
+                    )}
+                    onclick={() => setAnswerFileExample(preset.file)}
+                  >
+                    {preset.ext}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
+        <p class="text-micro leading-snug text-muted">
+          {#if !fileMode}
+            {tr('admin.competitions.kindNotebookNote')}
+          {:else if csvMode}
+            {tr('admin.competitions.kindFileNoteCsv', { mb: Math.round(LIMITS.submissionBytes / 1024 / 1024) })}
+          {:else}
+            {tr('admin.competitions.kindFileNoteRaw', {
+              ext: currentExt,
+              mb: Math.round(LIMITS.submissionBytes / 1024 / 1024),
+            })}
+          {/if}
+          {#if kindLocked}
+            {' '}{tr('admin.competitions.kindLockedNote')}
+          {/if}
+        </p>
+        {#if fileMode}
+          <p class="text-micro leading-snug text-muted">
+            {tr('admin.competitions.kindFileSplitHint')}
+          </p>
+        {/if}
+      </div>
+
       <div class="border border-line">
         <div class="flex items-center gap-4 border-b border-line px-3 py-2">
           <button
@@ -855,7 +1035,9 @@
             class="block min-h-[140px] w-full resize-y bg-canvas px-3 py-3 font-mono text-micro
                    leading-5 text-ink focus:outline-none"
             aria-label={tr('admin.competitions.descriptionLabel')}
-            placeholder={tr('admin.competitions.descriptionPlaceholder')}
+            placeholder={fileMode
+              ? tr('admin.competitions.descriptionPlaceholderFile', { file: normalizedAnswerFile })
+              : tr('admin.competitions.descriptionPlaceholder')}
             maxlength={LIMITS.description}
             bind:value={description}
           ></textarea>
@@ -866,11 +1048,14 @@
   </Section>
 
   <!-- 2 · Data -->
-  <Section title={tr('admin.competitions.section.data')} description={tr('admin.competitions.dataHint')}>
+  <Section
+    title={tr('admin.competitions.section.data')}
+    description={tr(fileMode ? 'admin.competitions.dataHintFile' : 'admin.competitions.dataHint')}
+  >
     <div class="flex flex-wrap items-start gap-3">
       <div class="open-files min-w-0 flex-[2_1_320px] border border-line">
         <div class="flex items-center border-b border-line px-3 py-2">
-          <span class={HEAD}>{tr('admin.competitions.openFilesHead')}</span>
+          <span class={HEAD}>{tr(fileMode ? 'admin.competitions.openFilesHeadFile' : 'admin.competitions.openFilesHead')}</span>
           <span class="ml-auto font-mono text-micro text-faint">
             {formatBytes(view.dataBytes)} / {formatBytes(LIMITS.dataBytes)}
           </span>
@@ -963,7 +1148,7 @@
             <span class="shrink-0 text-micro text-muted">
               {[
                 file.rows === null
-                  ? null
+                  ? formatBytes(file.bytes)
                   : tr('admin.competitions.rows', { count: file.rows, n: count(file.rows) }),
                 file.columns?.join(', ') ?? null,
               ]
@@ -987,7 +1172,7 @@
           <label class="flex cursor-pointer items-center gap-2 border-b border-line px-3 py-2.5 text-micro text-accent-text hover:brightness-110">
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept={csvMode ? '.csv,text/csv' : undefined}
               class="sr-only"
               disabled={busy}
               onchange={(event) => {
@@ -1009,7 +1194,9 @@
               aria-label={tr('admin.competitions.publicPercentLabel')}
               bind:value={publicPercent}
             />
-            <span class="text-2xs text-ink">{tr('admin.competitions.publicPercentUnit')}</span>
+            <span class="text-2xs text-ink">
+              {tr(fileMode && !csvMode ? 'admin.competitions.publicPercentUnitRaw' : 'admin.competitions.publicPercentUnit')}
+            </span>
           </div>
           <p class="text-micro leading-snug text-muted">
             {#if view.split}
@@ -1021,6 +1208,8 @@
               {view.split.byUsage
                 ? tr('admin.competitions.splitByUsage')
                 : tr('admin.competitions.splitBySeed')}
+            {:else if fileMode && !csvMode}
+              {tr('admin.competitions.splitByMetric')}
             {:else}
               {tr('admin.competitions.splitUnknown')}
             {/if}
@@ -1035,6 +1224,7 @@
   </Section>
 
   <!-- 2½ · Hidden test -->
+  {#if !fileMode}
   <Section title={tr('admin.competitions.section.sealed')} description={tr('admin.competitions.sealedHint')}>
     <div class="flex flex-col gap-5">
       {#if error && errorAt === 'sealed'}
@@ -1327,22 +1517,29 @@
       </div>
     </div>
   </Section>
+  {/if}
 
-  <!-- 3 · Sample notebook -->
+  <!-- 3 · Sample notebook / Sample submission -->
   <Section
-    title={tr('admin.competitions.section.baseline')}
-    description={tr('admin.competitions.baselineHint')}
+    title={tr(fileMode ? 'admin.competitions.section.baselineFile' : 'admin.competitions.section.baseline')}
+    description={fileMode
+      ? tr('admin.competitions.baselineFileHint', { ext: currentExt })
+      : tr('admin.competitions.baselineHint')}
   >
     <div class="flex flex-col gap-2.5">
       {#if view.baseline}
         {@const b = view.baseline.inputsCurrent === false && view.baseline.state === 'scored' ? { ...view.baseline, state: null } : view.baseline}
         <div class="flex flex-wrap items-center gap-3.5 border border-line px-3.5 py-3">
-          <Icon name="notebook" size={16} class="shrink-0 text-primary" />
+          <Icon name={fileMode ? 'file' : 'notebook'} size={16} class="shrink-0 text-primary" />
           <div class="min-w-0 flex-1">
             <p class="truncate font-mono text-2xs text-ink">{b.fileName}</p>
             <p class="mt-0.5 text-micro text-muted">
               {[
-                b.cells === null ? null : tr('admin.competitions.cells', { count: b.cells }),
+                fileMode
+                  ? formatBytes(b.bytes)
+                  : b.cells === null
+                    ? null
+                    : tr('admin.competitions.cells', { count: b.cells }),
                 tr('admin.competitions.uploadedAt', { when: moment(b.uploadedAt, now) }),
               ]
                 .filter(Boolean)
@@ -1364,7 +1561,7 @@
             <label class="cursor-pointer text-2xs text-accent-text hover:brightness-110">
               <input
                 type="file"
-                accept=".ipynb"
+                accept={fileMode ? currentExt : '.ipynb'}
                 class="sr-only"
                 disabled={busy}
                 onchange={(event) => {
@@ -1413,10 +1610,12 @@
             </span>
             {#if b.durationMs !== null}
               <span class="text-micro opacity-85">
-                {tr('admin.competitions.ofLimit', {
-                  span: spanWords(b.durationMs),
-                  limit: Math.round(c.limits.wallSeconds / 60),
-                })}
+                {fileMode
+                  ? spanWords(b.durationMs)
+                  : tr('admin.competitions.ofLimit', {
+                      span: spanWords(b.durationMs),
+                      limit: Math.round(c.limits.wallSeconds / 60),
+                    })}
               </span>
             {/if}
           </div>
@@ -1439,12 +1638,14 @@
               {:else if b.participantError}
                 <span class="text-warning">{b.participantError}</span>
               {:else if b.state === 'scored'}
-                {tr('admin.competitions.baselinePassed', { env: c.environment })}
+                {tr(fileMode ? 'admin.competitions.baselineFilePassed' : 'admin.competitions.baselinePassed', {
+                  env: c.environment,
+                })}
               {:else}
-                {tr('admin.competitions.baselineWaiting')}
+                {tr(fileMode ? 'admin.competitions.baselineFileWaiting' : 'admin.competitions.baselineWaiting')}
               {/if}
             </p>
-            {#if view.capabilities?.execution.available === false}
+            {#if view.capabilities?.execution.available === false && view.capabilities?.execution.reason}
               <p class="text-micro text-warning" role="status">{view.capabilities.execution.reason}</p>
             {/if}
             <button
@@ -1454,7 +1655,7 @@
               onclick={() => void checkBaseline()}
             >
               {b.state === null
-                ? tr('admin.competitions.checkBaseline')
+                ? tr(fileMode ? 'admin.competitions.checkBaselineFile' : 'admin.competitions.checkBaseline')
                 : tr('admin.competitions.checkAgain')}
             </button>
           </div>
@@ -1466,7 +1667,7 @@
         >
           <input
             type="file"
-            accept=".ipynb"
+            accept={fileMode ? currentExt : '.ipynb'}
             class="sr-only"
             disabled={busy}
             onchange={(event) => {
@@ -1474,11 +1675,18 @@
               event.currentTarget.value = ''
             }}
           />
-          <span class="text-ui font-semibold text-ink">{tr('admin.competitions.noBaseline')}</span>
+          <span class="text-ui font-semibold text-ink">
+            {tr(fileMode ? 'admin.competitions.noBaselineFileTitle' : 'admin.competitions.noBaseline')}
+          </span>
           <span class="max-w-sm text-micro leading-snug text-muted">
-            {tr('admin.competitions.noBaselineHint', {
-              mb: Math.round(LIMITS.notebookBytes / 1024 / 1024),
-            })}
+            {fileMode
+              ? tr('admin.competitions.noBaselineFileHint', {
+                  ext: currentExt,
+                  mb: Math.round(LIMITS.submissionBytes / 1024 / 1024),
+                })
+              : tr('admin.competitions.noBaselineHint', {
+                  mb: Math.round(LIMITS.notebookBytes / 1024 / 1024),
+                })}
           </span>
           <span class="btn-outline mt-1">{tr('admin.competitions.pickFile')}</span>
         </label>
@@ -1488,16 +1696,34 @@
   </Section>
 
   <!-- 4 · Metric -->
-  <Section title={tr('admin.competitions.section.metric')} description={tr('admin.competitions.metricHint')}>
+  <Section
+    title={tr('admin.competitions.section.metric')}
+    description={tr(fileMode && !csvMode ? 'admin.competitions.metricHintRaw' : 'admin.competitions.metricHint')}
+  >
     <div class="flex flex-col gap-2.5">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span class={HEAD}>{tr('admin.competitions.presets')}</span>
-        <div class="min-w-0">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
           <Choice
             options={METRIC_PRESETS.map((preset) => ({ value: preset.name, label: preset.name }))}
             value={presetName}
             onchange={pickPreset}
           />
+          {#if fileMode}
+            <button
+              type="button"
+              aria-pressed={metricCode.trim() === filePresetCode().trim()}
+              onclick={pickRawFilesPreset}
+              class={cn(
+                'inline-flex min-h-10 items-center border px-3 py-1.5 text-ui font-medium transition-colors duration-100 max-[640px]:min-h-11',
+                metricCode.trim() === filePresetCode().trim()
+                  ? 'border-primary bg-primary text-primary-ink'
+                  : 'border-line bg-surface text-ink hover:border-faint hover:bg-raised',
+              )}
+            >
+              {tr('admin.competitions.presetRawFiles')}
+            </button>
+          {/if}
         </div>
         <!-- shrink-0: otherwise the "lower is better | higher is better" pair
              shrinks to the room left by the chips and wraps mid-word. -->
@@ -1546,7 +1772,7 @@
                  leading-5 text-ink focus:outline-none"
           spellcheck="false"
           aria-label={tr('admin.competitions.metricCodeLabel')}
-          placeholder={presetCode('MAPE', columns)}
+          placeholder={fileMode && !csvMode ? filePresetCode() : presetCode('MAPE', columns)}
           maxlength={LIMITS.metricCode}
           bind:value={metricCode}
         ></textarea>
@@ -1584,7 +1810,7 @@
           <p class="text-ui text-positive" role="status">{metricMoved}</p>
         {/if}
       {/if}
-      {#if isUntouchedPreset(metricCode, columns) && solution}
+      {#if csvMode && isUntouchedPreset(metricCode, columns) && metricCode.trim() !== filePresetCode().trim() && solution}
         <p class="text-micro text-muted">
           {tr('admin.competitions.presetColumns', { id: columns.id, target: columns.target })}
         </p>
@@ -1593,8 +1819,11 @@
     {@render marker('metric')}
   </Section>
 
-  <!-- 5 · Running a submission -->
-  <Section title={tr('admin.competitions.section.run')} description={tr('admin.competitions.runHint')}>
+  <!-- 5 · Running a submission / Scoring and daily limit -->
+  <Section
+    title={tr(fileMode ? 'admin.competitions.section.runFile' : 'admin.competitions.section.run')}
+    description={tr(fileMode ? 'admin.competitions.runFileHint' : 'admin.competitions.runHint')}
+  >
     <div class="flex flex-col gap-3.5">
       <div class="flex flex-wrap items-center gap-2.5 border border-line px-3.5 py-2.5">
         <span class="h-2 w-2 shrink-0 bg-accent" aria-hidden="true"></span>
@@ -1641,7 +1870,7 @@
           <span class="flex min-w-0 flex-1 items-center" aria-hidden="true"><Skeleton width="13rem" height="0.65rem" /></span>
         {/if}
         <span class="ml-auto shrink-0 text-micro text-muted">
-          {tr('admin.competitions.sameAsRoom')}
+          {tr(fileMode ? 'admin.competitions.metricEnvironmentHint' : 'admin.competitions.sameAsRoom')}
         </span>
       </div>
 
@@ -1652,7 +1881,7 @@
            (admin/ui/field-rows.ts, framed: the frames keep their line and
            what stands under the shorter captions comes down). -->
       <div class="flex flex-wrap gap-2.5" use:levelFields={{ framed: true }}>
-        <label class="{TILE} min-w-0 flex-1 basis-[150px]">
+        <label class="{TILE} min-w-0 flex-1 basis-[150px] {fileMode ? 'hidden' : ''}">
           <span class={HEAD}>{tr('admin.competitions.limit.time')}</span>
           <span class="flex items-baseline gap-1.5">
             <input
@@ -1670,7 +1899,7 @@
             <span class="text-2xs text-muted">{tr('admin.competitions.limit.timeUnit')}</span>
           </span>
         </label>
-        <label class="{TILE} min-w-0 flex-1 basis-[150px]">
+        <label class="{TILE} min-w-0 flex-1 basis-[150px] {fileMode ? 'hidden' : ''}">
           <span class={HEAD}>{tr('admin.competitions.limit.memory')}</span>
           <span class="flex items-baseline gap-1.5">
             <input
@@ -1689,7 +1918,7 @@
             <span class="text-2xs text-muted">{tr('admin.competitions.limit.memoryUnit')}</span>
           </span>
         </label>
-        <label class="{TILE} min-w-0 flex-1 basis-[150px]">
+        <label class="{TILE} min-w-0 flex-1 basis-[150px] {fileMode ? 'hidden' : ''}">
           <span class={HEAD}>{tr('admin.competitions.limit.cpu')}</span>
           <span class="flex items-baseline gap-1.5">
             <input
@@ -1704,7 +1933,12 @@
           </span>
         </label>
         <!-- Framed apart: the one limit the class feels, and the one the rule below is about. -->
-        <label class="flex min-w-0 flex-1 basis-[150px] flex-col gap-1.5 border border-primary px-3.5 py-3">
+        <label
+          class={cn(
+            'flex min-w-0 flex-1 basis-[150px] flex-col gap-1.5 border border-primary px-3.5 py-3',
+            fileMode && 'max-w-[260px]',
+          )}
+        >
           <span class="admin-label text-primary">{tr('admin.competitions.limit.perDay')}</span>
           <span class="flex items-baseline gap-1.5">
             <input
@@ -1719,6 +1953,7 @@
           </span>
         </label>
       </div>
+      {#if !fileMode}
       <!-- Cores or memory past this server's: where such a submission goes,
            said before Save rather than read off a run that went slower or
            never started. -->
@@ -1880,6 +2115,7 @@
           })}
         </p>
       {/if}
+      {/if}
 
       <!--
         What spends the limit, in three columns, and the ceiling under them.
@@ -1908,7 +2144,9 @@
             </div>
             <div class="-ml-px -mt-px flex min-w-0 flex-col gap-2.5 border-l border-t border-line px-4 py-3.5">
               <span class={HEAD}>{tr('admin.competitions.rule.free')}</span>
-              <span class="text-2xs leading-snug text-ink">{tr('admin.competitions.rule.freeText')}</span>
+              <span class="text-2xs leading-snug text-ink">
+                {tr(fileMode ? 'admin.competitions.rule.freeTextFile' : 'admin.competitions.rule.freeText')}
+              </span>
             </div>
             <div class="-ml-px -mt-px flex min-w-0 flex-col gap-1 border-l border-t border-line px-4 py-3.5">
               <span class={HEAD}>{tr('admin.competitions.ceiling.head')}</span>
@@ -1931,7 +2169,9 @@
     </div>
   </Section>
 
-  {#key c.id}<DependencySettings competitionId={c.id} />{/key}
+  {#if !fileMode}
+    {#key c.id}<DependencySettings competitionId={c.id} />{/key}
+  {/if}
 
   <!-- 6 · Dates and standings -->
   <Section title={tr('admin.competitions.section.terms')} description={tr('admin.competitions.termsHint')}>

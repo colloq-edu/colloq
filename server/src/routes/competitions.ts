@@ -98,22 +98,32 @@ import { holdUpload, privateBoardState } from '../competitions/results.js'
 import { uploadsPerMinute } from '../competitions/settings.js'
 import { cancelSubmission, queueSlots, wakeCompetitionPump } from '../competitions/runner.js'
 import {
+  answerFileOnDisk,
+  baselineDir,
+  baselineFileName,
+  competitionsFs,
   ensureCompetition,
   holdExecutedNotebook,
   holdOpenFile,
+  holdSubmittedAnswerFile,
   holdSubmittedNotebook,
   notebookOnDisk,
+  putSubmissionAnswerFile,
   putSubmissionNotebook,
   readOpenHead,
   removeSubmission,
 } from '../competitions/storage.js'
-import { csvShape, intakeNotebook } from '../competitions/intake.js'
+import { csvShape, intakeAnswerFile, intakeNotebook, type CsvShape } from '../competitions/intake.js'
 import {
   acceptsUploads,
+  answerExtension,
+  competitionAnswerFile,
   entrantSubmission,
   ENTRANT_SIGN_IN_PATH,
   failedAttemptsCeiling,
   isBlind,
+  isCsvAnswer,
+  isFileCompetition,
   isTerminal,
   LIMITS,
   maskEntrantName,
@@ -498,13 +508,17 @@ const notebookSeen = new Map<string, { version: string; notebook: EntrantSubmiss
  * not theirs to get: its outputs were printed with the hidden test in memory,
  * so the link offers the notebook as sent, exactly what the door serves.
  */
-function notebookOf(competitionId: string, submission: Submission, blind = false): EntrantSubmission['notebook'] {
+function notebookOf(competition: Competition, submission: Submission, blind = false): EntrantSubmission['notebook'] {
   // Only a finished submission offers the link, so a running one costs no look at the disk.
   if (!isTerminal(submission.state)) return undefined
-  const version = `${submission.state}:${submission.durationMs}:${submission.cellsDone}:${submission.stage}:${blind}`
+  const fileMode = isFileCompetition(competition)
+  const target = competitionAnswerFile(competition)
+  const version = `${submission.state}:${submission.durationMs}:${submission.cellsDone}:${submission.stage}:${blind}:${fileMode ? target : 'nb'}`
   const seen = notebookSeen.get(submission.id)
   if (seen?.version === version) return seen.notebook
-  const notebook = notebookOnDisk(competitionId, submission.id, !blind)
+  const notebook = fileMode
+    ? answerFileOnDisk(competition.id, submission.id, target)
+    : notebookOnDisk(competition.id, submission.id, !blind)
   if (notebookSeen.size >= 20_000) notebookSeen.clear()
   notebookSeen.set(submission.id, { version, notebook })
   return notebook
@@ -515,7 +529,7 @@ function ownView(competition: Competition, s: Submission, privateOpen: boolean):
   const blind = isBlind(competition, s)
   return {
     ...entrantSubmission(publicExecution(s, competition.environment), privateOpen, blind),
-    notebook: notebookOf(competition.id, s, blind),
+    notebook: notebookOf(competition, s, blind),
   }
 }
 
@@ -1189,7 +1203,11 @@ export function competitionRoutes(inventory = readEnvironmentInventory, freezes:
         const accepted = acceptPinnedSubmission(competition, me.id, fileName, body.length, revision, bundleId, { startedAt })
         try {
           ensureCompetition(competition.id)
-          putSubmissionNotebook(competition.id, accepted.id, body)
+          if (isFileCompetition(competition)) {
+            putSubmissionAnswerFile(competition.id, accepted.id, competitionAnswerFile(competition), body)
+          } else {
+            putSubmissionNotebook(competition.id, accepted.id, body)
+          }
         } catch (error) {
           // The rows roll back with the throw; the half-made folder is ours to remove.
           removeSubmission(competition.id, accepted.id)
@@ -1329,6 +1347,13 @@ export function competitionRoutes(inventory = readEnvironmentInventory, freezes:
     if (submission.entrantId !== me.id) {
       return refuse(res, 403, 'forbidden', tr('competitions.refusal.notYours'))
     }
+    if (isFileCompetition(competition)) {
+      return sendHeld(
+        res,
+        () => holdSubmittedAnswerFile(competition.id, submission.id, competitionAnswerFile(competition)),
+        submission.fileName,
+      )
+    }
     if (isBlind(competition, submission)) {
       return sendHeld(res, () => holdSubmittedNotebook(competition.id, submission.id), submission.fileName)
     }
@@ -1379,7 +1404,34 @@ const INTAKE_REFUSALS: Record<string, { reason: CompetitionRefusal; say: (c: Com
  * `config.maxUploadBytes` (room files) is no good here either as a cap or as
  * a guide: it is about the dataset a student brings to the lesson.
  */
+const baselineShapeCache = new Map<string, { mtimeMs: number; size: number; shape: CsvShape | null }>()
+
+function expectedCsvShapeForCompetition(competition: Competition): CsvShape | null {
+  if (!isFileCompetition(competition) || !isCsvAnswer(competition)) return null
+  // Custom `score_files` metrics parse raw CSV paths themselves; tabular `def score(` requires aligned schema & row count.
+  if (/\bdef\s+score_files\s*\(/.test(competition.metric.code) && !/\bdef\s+score\s*\(/.test(competition.metric.code)) {
+    return null
+  }
+  try {
+    const file = path.join(baselineDir(competition.id), baselineFileName(competition))
+    if (!competitionsFs.existsSync(file)) return null
+    const st = competitionsFs.statSync(file)
+    if (!st.isFile() || st.size > LIMITS.submissionBytes) return null
+    const hit = baselineShapeCache.get(competition.id)
+    if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.shape
+    const bytes = competitionsFs.readFileSync(file) as Buffer
+    const shape = csvShape(bytes)
+    baselineShapeCache.set(competition.id, { mtimeMs: st.mtimeMs, size: st.size, shape })
+    return shape
+  } catch {
+    return null
+  }
+}
+
 function readNotebook(req: Request, res: Response, competition: Competition, done: (fileName: string, body: Buffer, bundleId: string | null) => void | Promise<void>): void {
+  const fileMode = isFileCompetition(competition)
+  const maxBytes = fileMode ? LIMITS.submissionBytes : LIMITS.notebookBytes
+  const ext = answerExtension(competition)
   let bb: ReturnType<typeof busboy>
   try {
     bb = busboy({
@@ -1387,10 +1439,10 @@ function readNotebook(req: Request, res: Response, competition: Competition, don
       // Otherwise busboy reads the file name as latin-1, and `модель.ipynb`
       // arrives as mojibake: exactly the same fix as in routes/files.ts.
       defParamCharset: 'utf8',
-      limits: { fileSize: LIMITS.notebookBytes, files: 1, fields: 2, fieldSize: 4096 },
+      limits: { fileSize: maxBytes, files: 1, fields: 2, fieldSize: 4096 },
     })
   } catch {
-    return refuse(res, 400, 'invalid', tr('competitions.refusal.noFile'))
+    return refuse(res, 400, 'invalid', fileMode ? tr('competitions.refusal.noAnswerFile', { ext }) : tr('competitions.refusal.noFile'))
   }
 
   const chunks: Buffer[] = []
@@ -1430,28 +1482,40 @@ function readNotebook(req: Request, res: Response, competition: Competition, don
     bundleId = value || null
   })
   bb.on('fieldsLimit', () => say(400, 'invalid', dependencyMessage('dependency_limits')))
-  bb.on('filesLimit', () => say(400, 'invalid', tr('competitions.refusal.notIpynb')))
+  bb.on('filesLimit', () => say(400, 'invalid', fileMode ? tr('competitions.refusal.wrongExtension', { ext }) : tr('competitions.refusal.notIpynb')))
 
-  bb.on('error', () => say(400, 'invalid', tr('competitions.refusal.noFile')))
+  bb.on('error', () => say(400, 'invalid', fileMode ? tr('competitions.refusal.noAnswerFile', { ext }) : tr('competitions.refusal.noFile')))
 
   bb.on('close', () => {
     if (answered) return
     if (tooBig) {
-      return say(413, 'too_big', tr('competitions.refusal.tooBig', { count: Math.round(LIMITS.notebookBytes / (1024 * 1024)) }))
+      const count = Math.round(maxBytes / (1024 * 1024))
+      return say(413, 'too_big', fileMode ? tr('competitions.refusal.fileTooBig', { count }) : tr('competitions.refusal.tooBig', { count }))
     }
-    if (!fileName || chunks.length === 0) return say(400, 'invalid', tr('competitions.refusal.noFile'))
-    if (!fileName.toLowerCase().endsWith('.ipynb')) {
+    if (!fileName || chunks.length === 0) {
+      return say(400, 'invalid', fileMode ? tr('competitions.refusal.noAnswerFile', { ext }) : tr('competitions.refusal.noFile'))
+    }
+    if (fileMode && bundleId) {
+      return say(400, 'invalid', tr('competitions.refusal.noPackagesInFileMode'))
+    }
+    if (!fileMode && !fileName.toLowerCase().endsWith('.ipynb')) {
       return say(400, 'invalid', tr('competitions.refusal.notIpynb'))
     }
     /*
      * Parsing BEFORE the queue. Broken JSON in a one-off container becomes
      * "the notebook failed": a verdict on code the person never wrote, and a
      * slot of everyone's queue spent on it (@shared/competitions ·
-     * whyNotebookRefused). What is stored is the body
-     * the check read, a byte order mark already cut off (intake ·
-     * intakeNotebook).
+     * whyNotebookRefused). In file mode, wrong extensions, empty files and
+     * binary archives renamed to .csv are caught by intakeAnswerFile.
      */
-    const { body, refusal } = intakeNotebook(Buffer.concat(chunks))
+    const { body, refusal } = fileMode
+      ? intakeAnswerFile(
+          fileName,
+          Buffer.concat(chunks),
+          competitionAnswerFile(competition),
+          expectedCsvShapeForCompetition(competition),
+        )
+      : intakeNotebook(Buffer.concat(chunks))
     if (refusal) return say(400, 'invalid', refusal)
     answered = true
     void Promise.resolve().then(() => done(fileName, body, bundleId)).catch((error: unknown) => {

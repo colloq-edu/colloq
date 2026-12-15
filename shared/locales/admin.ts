@@ -1,10 +1,12 @@
 import type {MessageCatalog} from '../i18n-types.js'
 import { contestAdminMessages } from './contests-admin.js'
 import { quizAdminMessages } from './quizzes-admin.js'
+import { trainerAdminMessages } from './trainers-admin.js'
 
 export const adminMessages: MessageCatalog = {
   ...contestAdminMessages,
   ...quizAdminMessages,
+  ...trainerAdminMessages,
   "admin.resources.cpuLabel": {
     "ru": "Процессор, ядер",
     "en": "Processor, cores"
@@ -3939,6 +3941,122 @@ export const adminMessages: MessageCatalog = {
   "admin.competitions.noBoard": {
     "ru": "Лидерборда пока нет",
     "en": "No leaderboard yet"
+  },
+  "admin.competitions.kindHead": {
+    "ru": "ЧТО СДАЮТ УЧАСТНИКИ",
+    "en": "WHAT PARTICIPANTS SUBMIT"
+  },
+  "admin.competitions.kindNotebook": {
+    "ru": "Тетрадь .ipynb",
+    "en": "Notebook .ipynb"
+  },
+  "admin.competitions.kindFile": {
+    "ru": "Файл с ответами",
+    "en": "Predictions file"
+  },
+  "admin.competitions.answerFileLabel": {
+    "ru": "Имя и формат файла",
+    "en": "File name and format"
+  },
+  "admin.competitions.kindNotebookNote": {
+    "ru": "Сервер запускает тетрадь с нуля в изолированном контейнере без сети и оценивает файл ответов, который она создала.",
+    "en": "The server runs the notebook from scratch in an isolated container without network and scores the file it wrote."
+  },
+  "admin.competitions.kindFileNoteCsv": {
+    "ru": "Участник считает прогнозы у себя и загружает готовый .csv до {mb} МБ; сервер сверяет колонку id и считает метрику.",
+    "en": "Participants compute predictions locally and upload a .csv file up to {mb} MB; the server aligns the id column and scores the metric."
+  },
+  "admin.competitions.kindFileNoteRaw": {
+    "ru": "Участник загружает готовый файл {ext} до {mb} МБ; метрика читает пути к ответам и посылке через score_files(solution, submission).",
+    "en": "Participants upload a ready {ext} file up to {mb} MB; the metric reads paths via score_files(solution, submission)."
+  },
+  "admin.competitions.kindLockedNote": {
+    "ru": "Формат посылок зафиксирован после открытия или первой посылки.",
+    "en": "The submission format is locked once the competition opens or receives a submission."
+  },
+  "admin.competitions.dataHintFile": {
+    "ru": "Открытые файлы участник скачивает во вкладке «Задача и данные». Ответы не покидают сервер и передаются только проверяющему коду метрики.",
+    "en": "Participants download the open files on the Task and data tab. The answers never leave the server and go only to the metric container."
+  },
+  "admin.competitions.openFilesHeadFile": {
+    "ru": "ВИДЯТ УЧАСТНИКИ · ОТКРЫТЫЕ ФАЙЛЫ",
+    "en": "PARTICIPANTS SEE · OPEN FILES"
+  },
+  "admin.competitions.publicPercentUnitRaw": {
+    "ru": "% — публичная часть (split_ids)",
+    "en": "% — the public part (split_ids)"
+  },
+  "admin.competitions.splitByMetric": {
+    "ru": "Публичную и приватную оценку считает score_files(solution, submission); доля доступна через colloq_metric.split_ids.",
+    "en": "score_files(solution, submission) returns the public and private scores; the share is available via colloq_metric.split_ids."
+  },
+  "admin.competitions.section.baselineFile": {
+    "ru": "Образцовый ответ",
+    "en": "Sample submission"
+  },
+  "admin.competitions.baselineFileHint": {
+    "ru": "Эталонный файл {ext}, который проходит проверку метрикой и встаёт в лидерборд строкой «бейзлайн». Пока он не дошёл до числа, соревнование не открыть.",
+    "en": "A sample {ext} file checked by the metric and placed on the leaderboard as the “baseline” row. Until it reaches a score, the competition cannot open."
+  },
+  "admin.competitions.noBaselineFileTitle": {
+    "ru": "Образцового ответа ещё нет",
+    "en": "No sample submission yet"
+  },
+  "admin.competitions.noBaselineFileHint": {
+    "ru": "Файл {ext} до {mb} МБ — проверяет, что ключ ответов и код метрики сходятся в число.",
+    "en": "A {ext} file up to {mb} MB — verifies that the answer key and the metric code produce a score."
+  },
+  "admin.competitions.baselineFilePassed": {
+    "ru": "Проверен метрикой в окружении {env}. Эта строка встанет в лидерборд отметкой «бейзлайн».",
+    "en": "Scored by the metric in the {env} environment. This row goes on the leaderboard marked “baseline”."
+  },
+  "admin.competitions.baselineFileWaiting": {
+    "ru": "Проверка запускает код метрики на этом файле в отдельном контейнере без сети.",
+    "en": "The check runs the metric code on this file in a separate container with no network."
+  },
+  "admin.competitions.checkBaselineFile": {
+    "ru": "Проверить метрикой",
+    "en": "Check with metric"
+  },
+  "admin.competitions.metricHintRaw": {
+    "ru": "Функция score_files(solution, submission) получает пути pathlib.Path к скрытым ответам и посылке и возвращает {'public': …, 'private': …}. colloq_metric.split_ids(ids) делит ключи по записанному зерну; ParticipantVisibleError участник прочтёт дословно.",
+    "en": "score_files(solution, submission) receives pathlib.Path paths to the hidden answers and the submission and returns {'public': …, 'private': …}. colloq_metric.split_ids(ids) splits keys with the recorded seed; a ParticipantVisibleError is shown to the participant verbatim."
+  },
+  "admin.competitions.presetRawFiles": {
+    "ru": "Файлы (score_files)",
+    "en": "Files (score_files)"
+  },
+  "admin.competitions.section.runFile": {
+    "ru": "Проверка и дневной лимит",
+    "en": "Scoring and daily limit"
+  },
+  "admin.competitions.runFileHint": {
+    "ru": "Тетради не запускаются: сервер только считает метрику в выбранном окружении (до 60 с, без сети).",
+    "en": "No notebooks run: the server only computes the metric in the chosen environment (up to 60 s, no network)."
+  },
+  "admin.competitions.metricEnvironmentHint": {
+    "ru": "окружение, в котором исполняется код метрики",
+    "en": "the environment the metric code runs in"
+  },
+  "admin.competitions.rule.freeTextFile": {
+    "ru": "Ответ не принят (ParticipantVisibleError) или сбой кода метрики — дневной лимит не тратят.",
+    "en": "A rejected answer (ParticipantVisibleError) or a metric error does not spend the daily limit."
+  },
+  "admin.competitions.menu.downloadSubmission": {
+    "ru": "Скачать отправленный файл",
+    "en": "Download the submitted file"
+  },
+  "admin.competitions.feedNoteFile": {
+    "ru": "В меню строки: скачать отправленный файл · весь вывод · пересчитать метрику · не засчитывать. Приватный столбец видите только вы — участникам он откроется после дедлайна.",
+    "en": "In a row's menu: download the submitted file · all output · rescore the metric · drop from the standings. The private column is yours alone — participants get it after the deadline."
+  },
+  "admin.competitions.noSubmissionsHintFile": {
+    "ru": "Дайте классу адрес {link} — и первый файл с ответами приедет сюда.",
+    "en": "Give the class the address {link} — the first predictions file will land here."
+  },
+  "admin.competitions.descriptionPlaceholderFile": {
+    "ru": "## Задача\nЧто предсказывать и по каким данным.\n\n## Что отправить\nФайл {file} с прогнозами для теста.",
+    "en": "## Task\nWhat to predict, and from which data.\n\n## What to submit\nA {file} file with predictions for the test."
   },
   "admin.competitions.downloadBoard": {
     "ru": "Скачать CSV",
@@ -10430,4 +10548,72 @@ export const adminMessages: MessageCatalog = {
     "ru": "На машинах — ядер до {p0}: больше нет у самой большой из них, «{p1}».",
     "en": "On machines: cores up to {p0}; the biggest of them, {p1}, has no more."
   },
+  "admin.competitions.kindFileSplitHint": {
+    "ru": "Совет: файлы оцениваются за секунду без запуска кода — умеренный лимит (3–5 посылок в день) и закрытая приватная доля (50–70 %) защищают от подгонки под публичный лидерборд.",
+    "en": "Tip: files score in a second without code execution — a moderate daily limit (3–5 per day) and a substantial private split (50–70%) prevent overfitting to the public leaderboard."
+  },
+  "admin.mcp.nav": {
+    "ru": "Подключить MCP",
+    "en": "Connect MCP"
+  },
+  "admin.mcp.title": {
+    "ru": "Подключить ИИ-ассистента (MCP)",
+    "en": "Connect an AI assistant (MCP)"
+  },
+  "admin.mcp.lede": {
+    "ru": "Создавайте занятия, живые тетради, квизы, тесты-тренажёры, соревнования и контесты, управляйте ядром Python и выгружайте ведомости прямо из Claude, Cursor, VS Code или Antigravity.",
+    "en": "Create classes, live notebooks, quizzes, trainers, competitions, and contests, drive room Python kernels, and export gradebooks straight from Claude, Cursor, VS Code, or Antigravity."
+  },
+  "admin.mcp.tab.http": {
+    "ru": "Прямой HTTP (/api/mcp)",
+    "en": "Streamable HTTP (/api/mcp)"
+  },
+  "admin.mcp.tab.stdio": {
+    "ru": "Локальный CLI (colloq mcp)",
+    "en": "Local CLI (colloq mcp)"
+  },
+  "admin.mcp.httpNote": {
+    "ru": "Подключение напрямую к этому серверу без установки CLI. Доступ ограничен вашими курсами и занятиями ({name}).",
+    "en": "Connects straight to this server with nothing installed locally. Scoped to your courses and classes ({name})."
+  },
+  "admin.mcp.stdioNote": {
+    "ru": "Запускает локальный мост `colloq mcp`: помимо всех инструментов платформы позволяет загружать `.ipynb`, `.csv`, `.zip` с диска (`localPath`) и сохранять `.xlsx` / `.ipynb` напрямую на компьютер (`saveToPath`).",
+    "en": "Runs the local `colloq mcp` bridge: alongside all platform tools, streams `.ipynb`, `.csv`, and `.zip` files from disk (`localPath`) and saves exported `.xlsx` / `.ipynb` straight to your computer (`saveToPath`)."
+  },
+  "admin.mcp.loopbackWarn": {
+    "ru": "Сервер открыт по локальному адресу ({url}): конфигурация подойдёт для ИИ-клиентов на этом же компьютере. Для внешнего доступа откройте панель по публичному адресу.",
+    "en": "This server is using a local loopback address ({url}): these configs work for AI clients on this same machine. Open the panel via its public URL for remote access."
+  },
+  "admin.mcp.label.json": {
+    "ru": "JSON для Cursor · VS Code · Antigravity · Windsurf",
+    "en": "JSON for Cursor · VS Code · Antigravity · Windsurf"
+  },
+  "admin.mcp.label.stdioJson": {
+    "ru": "JSON для Claude Desktop · Cursor · VS Code · Antigravity",
+    "en": "JSON for Claude Desktop · Cursor · VS Code · Antigravity"
+  },
+  "admin.mcp.label.claudeCli": {
+    "ru": "Команда для Claude Code (терминал)",
+    "en": "Claude Code terminal command"
+  },
+  "admin.mcp.label.token": {
+    "ru": "Персональный токен Bearer",
+    "en": "Personal Bearer token"
+  },
+  "admin.mcp.showSecret": {
+    "ru": "Показать ключ на экране",
+    "en": "Show token on screen"
+  },
+  "admin.mcp.hideSecret": {
+    "ru": "Скрыть ключ",
+    "en": "Hide token"
+  },
+  "admin.mcp.revokeHint": {
+    "ru": "Кнопка «Копировать» всегда копирует рабочий ключ, даже пока он скрыт для проектора. Перевыпуск вашей ссылки входа мгновенно отзывает все старые ключи MCP.",
+    "en": "Copy always places the real token on the clipboard while keeping it masked for projector safety. Rotating your personal sign-in link immediately revokes all previous MCP tokens."
+  },
+  "admin.mcp.loading": {
+    "ru": "Загружаю конфигурацию MCP…",
+    "en": "Loading MCP configuration…"
+  }
 }

@@ -38,7 +38,7 @@
 import { expectedRunMs, fairOrder, laneEtas, runningCounts, scoreOrder } from './panel.js'
 import { METRIC_WALL_SECONDS } from './runner-port.js'
 import { leftToMachines, queueMemory, runReservationMb, RUN_RESERVE_MB, type QueueMemory } from './runner.js'
-import { getCompetition, queueRows, recentDurations, recentMetricRuns, type QueueRow } from './store.js'
+import { getCompetition, lastRun, queueRows, recentDurations, recentMetricRuns, type QueueRow } from './store.js'
 import { homeNotebooksSetting, scoreSlotsSetting } from './settings.js'
 import { clusterGpuSlots, runnerCardsHere, runnerGpuDevices, runnerGpuPerDevice, runnerGpuState, sliceOverCards } from './gpu.js'
 import { gpuCards } from '../kernel/resources.js'
@@ -139,7 +139,7 @@ export function queueForecast(slots: number, now = Date.now(), gpuSlots?: number
   unfitReasons(ready, reasons, needsCard, { homeNotebooks: lanes.homeNotebooks, homeCards })
   const notebooks = fairOrder(ready.filter((row) => row.kind === 'notebook'), busy)
   const placeable = notebooks.filter((row) => !blocking(reasons.get(row.submissionId)))
-  const metrics = scoreOrder(ready.filter((row) => row.kind === 'metric'), busy, freshResult)
+  const metrics = scoreOrder(ready.filter((row) => row.kind === 'metric'), busy, freshResult, (row) => lastRun(row.submissionId) === null)
   /*
    * BOTH LANES AT ONCE, over the memory they share (panel.ts · laneEtas), as
    * the pump takes them (runner.ts · takeLanes). Simulated apart, each lane

@@ -10,7 +10,7 @@
    * on the right, and short tab names ("Task" instead of "Task and data").
    */
   import { tr } from '@shared/i18n'
-  import { competitionWord, directionWord } from '@shared/competitions'
+  import { competitionWord, directionWord, isFileCompetition } from '@shared/competitions'
   import type { EntrantCompetitionView } from '@shared/competitions-entrant'
   import Badge from './Badge.svelte'
   import {
@@ -106,7 +106,7 @@
           ? `${tr('competitions.p.tabSubmissions')} ${submissions}`
           : tr('competitions.p.tabSubmissions'),
     },
-    { id: 'dependencies', label: tr('dependencies.title') },
+    ...(isFileCompetition(competition) ? [] : [{ id: 'dependencies' as const, label: tr('dependencies.title') }]),
     { id: 'leaderboard', label: tr('competitions.p.tabLeaderboard') },
   ])
 </script>

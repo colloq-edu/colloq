@@ -779,7 +779,7 @@ test("doctor: disk space is measured on the state directory's volume, not the ap
 
 // ------------------------------------------------------------------- group
 
-test('the tools group has only status and doctor', () => {
+test('the tools group has status, doctor, and mcp', () => {
   const tools = registry.filter((command) => command.group === 'tools').map((c) => c.name)
-  assert.deepEqual(tools, ['status', 'doctor'])
+  assert.deepEqual(tools, ['status', 'doctor', 'mcp'])
 })

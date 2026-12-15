@@ -9,6 +9,7 @@
  */
 
 import { notebookCellList, splitByUsage, whyNotebookRefused } from '@shared/competitions'
+import { tr } from '@shared/i18n'
 
 /** What is shown about a CSV on the file card. */
 export interface CsvShape {
@@ -236,4 +237,146 @@ export function baseName(raw: string): string {
     .split(/[\\/]/)
     .pop()
   return (cut ?? '').trim()
+}
+
+function hasNullByte(bytes: Uint8Array, limit = SNIFF): boolean {
+  const end = Math.min(bytes.length, limit)
+  for (let i = 0; i < end; i++) if (bytes[i] === 0) return true
+  return false
+}
+
+function looksLikeZip(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
+    (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08)
+  )
+}
+
+function stripBom(sent: Buffer): Buffer {
+  return sent.subarray(0, BOM.length).equals(BOM) ? sent.subarray(BOM.length) : sent
+}
+
+const UNNAMED_COL_RE = /^Unnamed:\s*\d+(?:\.\d+)?$/i
+
+/**
+ * Validate a submitted answer file before it enters the queue (`'file'` mode).
+ *
+ * Cheap, synchronous checks keep wrong extensions, empty files, Excel/ZIP
+ * files renamed to `.csv`, extra `Unnamed: 0` index columns, mismatched CSV
+ * headers/row counts and broken JSON from spending a queue turn or counting
+ * against the entrant's daily failed-attempts ceiling.
+ */
+export function intakeAnswerFile(
+  fileName: string,
+  sent: Buffer,
+  expectedAnswerFile: string,
+  expectedCsv?: CsvShape | null,
+): { body: Buffer; refusal: string | null } {
+  const dot = expectedAnswerFile.lastIndexOf('.')
+  const ext = dot > 0 ? expectedAnswerFile.slice(dot).toLowerCase() : '.csv'
+  const cleanName = baseName(fileName)
+  if (!cleanName || !cleanName.toLowerCase().endsWith(ext)) {
+    return { body: sent, refusal: tr('competitions.refusal.wrongExtension', { ext }) }
+  }
+  if (sent.length === 0) {
+    return { body: sent, refusal: tr('competitions.refusal.emptyFile', { ext }) }
+  }
+  if (ext === '.csv') {
+    if (looksLikeZip(sent) || hasNullByte(sent)) {
+      return { body: sent, refusal: tr('competitions.refusal.binaryTable', { ext }) }
+    }
+    const body = stripBom(sent)
+    const shape = csvShape(body)
+    if (!shape || shape.rows === 0) {
+      return { body, refusal: tr('competitions.refusal.emptyTable', { ext }) }
+    }
+    if (expectedCsv) {
+      const expectedSet = new Set(expectedCsv.columns)
+      const unnamedCol = shape.columns.find(
+        (col) => !expectedSet.has(col) && (!col.trim() || UNNAMED_COL_RE.test(col.trim())),
+      )
+      if (unnamedCol !== undefined) {
+        return {
+          body,
+          refusal: tr('competitions.refusal.csvIndexColumn', {
+            column: unnamedCol.trim() || 'Unnamed: 0',
+          }),
+        }
+      }
+      if (expectedCsv.columns.length > 0) {
+        const gotSet = new Set(shape.columns)
+        const sameSet =
+          shape.columns.length === expectedCsv.columns.length &&
+          expectedCsv.columns.every((col) => gotSet.has(col))
+        if (!sameSet) {
+          return {
+            body,
+            refusal: tr('competitions.refusal.csvColumnsMismatch', {
+              expected: columnsLine(expectedCsv.columns),
+              got: columnsLine(shape.columns),
+            }),
+          }
+        }
+      }
+      if (expectedCsv.rows > 0 && shape.rows !== expectedCsv.rows) {
+        return {
+          body,
+          refusal: tr('competitions.refusal.csvRowCountMismatch', {
+            got: shape.rows,
+            expected: expectedCsv.rows,
+          }),
+        }
+      }
+    }
+    return { body, refusal: null }
+  }
+  if (ext === '.tsv') {
+    if (looksLikeZip(sent) || hasNullByte(sent)) {
+      return { body: sent, refusal: tr('competitions.refusal.binaryTable', { ext }) }
+    }
+    const body = stripBom(sent)
+    const head = body.subarray(0, Math.min(body.length, 256 * 1024)).toString('utf8')
+    const lines = head.split(/\r?\n/).filter((line) => line.trim().length > 0)
+    if (lines.length < 2 && body.length <= 256 * 1024) {
+      return { body, refusal: tr('competitions.refusal.emptyTable', { ext }) }
+    }
+    return { body, refusal: null }
+  }
+  if (ext === '.json') {
+    if (hasNullByte(sent)) {
+      return { body: sent, refusal: tr('competitions.refusal.badJsonFile') }
+    }
+    const body = stripBom(sent)
+    if (body.length === 0) {
+      return { body, refusal: tr('competitions.refusal.emptyFile', { ext }) }
+    }
+    if (body.length <= 20 * 1024 * 1024) {
+      try {
+        JSON.parse(body.toString('utf8'))
+      } catch {
+        return { body, refusal: tr('competitions.refusal.badJsonFile') }
+      }
+    }
+    return { body, refusal: null }
+  }
+  if (ext === '.jsonl' || ext === '.txt') {
+    if (hasNullByte(sent)) {
+      return { body: sent, refusal: tr('competitions.refusal.binaryTable', { ext }) }
+    }
+    const body = ext === '.jsonl' ? stripBom(sent) : sent
+    if (!body.subarray(0, Math.min(body.length, 64 * 1024)).toString('utf8').trim() && !body.toString('utf8').trim()) {
+      return { body, refusal: tr('competitions.refusal.emptyFile', { ext }) }
+    }
+    return { body, refusal: null }
+  }
+  if (ext === '.zip') {
+    if (!looksLikeZip(sent)) {
+      return { body: sent, refusal: tr('competitions.refusal.notZipFile') }
+    }
+    return { body: sent, refusal: null }
+  }
+  return { body: sent, refusal: null }
 }

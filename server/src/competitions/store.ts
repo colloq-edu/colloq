@@ -37,6 +37,7 @@ import { db } from '../db.js'
  * A side-effect module that loads nothing of the contests' rows.
  */
 import '../contests/schema.js'
+import '../trainers/schema.js'
 import { entrantKeyDigest, newEntrantKey, sealEntrantKey, unsealEntrantKey } from './key.js'
 import { removeCompetition as removeCompetitionFiles, openFileSha256, pruneSubmissions, sealedFileSha256 } from './storage.js'
 /*
@@ -62,10 +63,13 @@ import { instanceTimeZone } from '../time-zone.js'
 import {
   attemptsLeftToday,
   boardOf,
+  competitionAnswerFile,
   countsTowardDailyQuota,
   dayStart,
+  DEFAULT_ANSWER_FILE,
   failedAttemptsToday,
   entrantNameKey,
+  isFileCompetition,
   LIMITS,
   quotaDayStart,
   submissionsLeftToday,
@@ -85,6 +89,7 @@ import {
   type RunVerdict,
   type ScoringRule,
   type Submission,
+  type SubmissionKind,
   type SubmissionRun,
   type SubmissionStage,
   type SubmissionState,
@@ -482,6 +487,8 @@ ensureColumn('competitions', 'board_visibility', "board_visibility TEXT NOT NULL
  */
 ensureColumn('competitions', 'late_submissions', 'late_submissions INTEGER NOT NULL DEFAULT 0')
 ensureColumn('competitions', 'output_policy', "output_policy TEXT NOT NULL DEFAULT 'brief'")
+ensureColumn('competitions', 'submission_kind', "submission_kind TEXT NOT NULL DEFAULT 'notebook'")
+ensureColumn('competitions', 'answer_file', "answer_file TEXT NOT NULL DEFAULT 'submission.csv'")
 /*
  * «Видеокарта» (CompetitionLimits.gpu): the notebook runs with a share of a
  * runner card. Zero for every existing row: a competition made on a GPU
@@ -828,6 +835,8 @@ interface CompetitionRow {
   scoring: string
   board_visibility: string
   late_submissions: number
+  submission_kind: string
+  answer_file: string
   output_policy: string
   private_opened_at: number | null
   baseline_submission_id: string | null
@@ -871,6 +880,8 @@ function toCompetition(row: CompetitionRow): Competition {
     scoring: row.scoring as ScoringRule,
     boardVisibility: row.board_visibility === 'entrants' ? 'entrants' : 'public',
     lateSubmissions: row.late_submissions === 1,
+    submissionKind: row.submission_kind === 'file' ? 'file' : 'notebook',
+    answerFile: row.answer_file || DEFAULT_ANSWER_FILE,
     outputPolicy: row.output_policy === 'full' ? 'full' : 'brief',
     privateOpenedAt: row.private_opened_at,
     baselineSubmissionId: row.baseline_submission_id,
@@ -890,13 +901,13 @@ const insertCompetition = db.prepare(`
   INSERT INTO competitions
     (id, slug, title, blurb, description, state, metric_name, metric_direction, metric_code,
      public_percent, split_seed, wall_seconds, memory_mb, cpus, per_day, gpu, environment,
-     starts_at, deadline_at, private_release, scoring, board_visibility, late_submissions, output_policy,
-     created_by, course_id, created_at, updated_at)
+     starts_at, deadline_at, private_release, scoring, board_visibility, late_submissions,
+     submission_kind, answer_file, output_policy, created_by, course_id, created_at, updated_at)
   VALUES
     (@id, @slug, @title, @blurb, @description, 'draft', @metric_name, @metric_direction,
      @metric_code, @public_percent, @split_seed, @wall_seconds, @memory_mb, @cpus, @per_day, @gpu,
      @environment, @starts_at, @deadline_at, @private_release, @scoring, @board_visibility,
-     @late_submissions, @output_policy, @created_by, @course_id, @at, @at)
+     @late_submissions, @submission_kind, @answer_file, @output_policy, @created_by, @course_id, @at, @at)
 `)
 const selectCompetition = db.prepare('SELECT * FROM competitions WHERE id = ?')
 const selectBySlug = db.prepare('SELECT * FROM competitions WHERE slug = ?')
@@ -919,6 +930,8 @@ export interface NewCompetition {
   scoring?: ScoringRule
   boardVisibility?: BoardVisibility
   lateSubmissions?: boolean
+  submissionKind?: SubmissionKind
+  answerFile?: string
   outputPolicy?: OutputPolicy
   createdBy?: string | null
   courseId?: string | null
@@ -958,7 +971,9 @@ export function createCompetition(input: NewCompetition): Competition | null {
       wall_seconds: input.limits?.wallSeconds ?? defaults.wallSeconds,
       memory_mb: input.limits?.memoryMb ?? defaults.memoryMb,
       cpus: input.limits?.cpus ?? defaults.cpus,
-      per_day: input.limits?.perDay ?? defaults.perDay,
+      per_day:
+        input.limits?.perDay ??
+        (input.submissionKind === 'file' ? Math.min(5, defaults.perDay) : defaults.perDay),
       // Never an instance default: a card is the teacher's switch, on a GPU environment.
       gpu: input.limits?.gpu ? 1 : 0,
       environment: input.environment ?? 'base',
@@ -968,6 +983,8 @@ export function createCompetition(input: NewCompetition): Competition | null {
       scoring: input.scoring ?? 'chosen',
       board_visibility: input.boardVisibility ?? 'public',
       late_submissions: input.lateSubmissions ? 1 : 0,
+      submission_kind: input.submissionKind === 'file' ? 'file' : 'notebook',
+      answer_file: input.answerFile || DEFAULT_ANSWER_FILE,
       output_policy: input.outputPolicy ?? 'brief',
       created_by: input.createdBy ?? null,
       course_id: input.courseId ?? null,
@@ -1017,6 +1034,8 @@ export type CompetitionPatch = Partial<
     | 'scoring'
     | 'boardVisibility'
     | 'lateSubmissions'
+    | 'submissionKind'
+    | 'answerFile'
     | 'outputPolicy'
     | 'baselineSubmissionId'
     | 'courseId'
@@ -1038,6 +1057,8 @@ const COLUMN_OF: Record<string, string> = {
   scoring: 'scoring',
   boardVisibility: 'board_visibility',
   lateSubmissions: 'late_submissions',
+  submissionKind: 'submission_kind',
+  answerFile: 'answer_file',
   outputPolicy: 'output_policy',
   baselineSubmissionId: 'baseline_submission_id',
   courseId: 'course_id',
@@ -1885,7 +1906,7 @@ const insertQueueRow = db.prepare(`
 const insertQueueRowAt = db.prepare(`
   INSERT INTO competition_queue
     (submission_id, competition_id, entrant_id, kind, state, enqueued_at, turn, late)
-  VALUES (@submission_id, @competition_id, @entrant_id, 'notebook', 'waiting', @enqueued_at, @turn, ${LATE})
+  VALUES (@submission_id, @competition_id, @entrant_id, @kind, 'waiting', @enqueued_at, @turn, ${LATE})
 `)
 const markReplaced = db.prepare(`
   UPDATE submissions SET state = 'cancelled', stage = 'queue', replaced_by = @number,
@@ -1922,9 +1943,13 @@ export const acceptSubmission = db.transaction(
     late?: boolean
     /** When the upload began (Submission.sentAt); defaults to `at`. */
     sentAt?: number | null
+    /** `'metric'` for a direct file-mode submission; defaults from the competition's mode. */
+    kind?: RunKind
   }): Submission => {
     const at = input.at ?? Date.now()
     const late = input.late === true
+    const competition = getCompetition(input.competitionId)
+    const kind: RunKind = input.kind ?? (competition && isFileCompetition(competition) ? 'metric' : 'notebook')
     /*
      * A person removed by the teacher while their upload was still arriving
      * must not come back as a submission without a name: the removal took the
@@ -1955,6 +1980,7 @@ export const acceptSubmission = db.transaction(
         submission_id: id,
         competition_id: input.competitionId,
         entrant_id: input.entrantId,
+        kind,
         enqueued_at: old.enqueuedAt,
         turn: old.turn,
       })
@@ -1963,7 +1989,7 @@ export const acceptSubmission = db.transaction(
         submission_id: id,
         competition_id: input.competitionId,
         entrant_id: input.entrantId,
-        kind: 'notebook',
+        kind,
         at,
       })
     }
@@ -2021,7 +2047,7 @@ const selectAnyRun = db.prepare('SELECT 1 FROM submission_runs WHERE submission_
  */
 function replaceableRow(row: QueueRow, competitionId: string, entrantId: string, late = false): boolean {
   return row.competitionId === competitionId && row.entrantId === entrantId
-    && row.state === 'waiting' && row.kind === 'notebook' && row.pendingKind === null
+    && row.state === 'waiting' && (row.kind === 'notebook' || row.kind === 'metric') && !row.fresh && row.pendingKind === null
     && row.late === late
     && selectAnyRun.get(row.submissionId) === undefined
 }
@@ -2940,6 +2966,7 @@ const selectNextScore = db.prepare(`
     AND (@paused = 0 OR q.fresh = 1)
   ORDER BY
     q.fresh DESC,
+    (NOT EXISTS (SELECT 1 FROM submission_runs r WHERE r.submission_id = q.submission_id)) DESC,
     ${FAIR_ORDER}
   LIMIT 1
 `)
@@ -3560,6 +3587,9 @@ const selectAnywhere = db.prepare(`
   UNION ALL SELECT 1 FROM competitions WHERE baseline_entrant_id = @e
   UNION ALL SELECT 1 FROM contest_entrants WHERE entrant_id = @e
   UNION ALL SELECT 1 FROM contest_submissions WHERE entrant_id = @e
+  UNION ALL SELECT 1 FROM trainer_sessions WHERE entrant_id = @e
+  UNION ALL SELECT 1 FROM trainer_item_states WHERE entrant_id = @e
+  UNION ALL SELECT 1 FROM trainer_attempts WHERE entrant_id = @e
   LIMIT 1
 `)
 const deleteEntrantRow = db.prepare('DELETE FROM entrants WHERE id = ?')

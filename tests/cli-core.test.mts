@@ -530,6 +530,7 @@ test("registry: only the teacher's commands; the workshop lives in the Makefile"
     'host',
     'link',
     'logs',
+    'mcp',
     'restart',
     'restore',
     'run',

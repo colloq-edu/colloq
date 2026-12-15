@@ -196,7 +196,8 @@ function shortages(message: string): Set<string> {
 }
 function exportBudget(kind: CompetitionJobKind, target: number): number {
   if (kind === 'notebook') return Math.min(2 * target, 256 * MiB)
-  if (kind === 'metric') return Math.min(2 * target, 16 * MiB)
+  if (kind === 'metric' || kind === 'trainer_student') return Math.min(2 * target, 16 * MiB)
+  if (kind === 'trainer_grade') return Math.min(target, 4 * MiB)
   if (kind === 'resolve') return Math.min(target + 8 * MiB, 512 * MiB)
   return Math.min(target, 2 * MiB)
 }
@@ -315,6 +316,8 @@ export class CompetitionJobs {
   private destination(intent: CompetitionJobIntent): string {
     if (intent.kind === 'inventory') return `dependencies/inventory/${intent.jobId}`
     if (intent.kind === 'resolve' || intent.kind === 'verify') return `dependencies/staging/${intent.preparationId}`
+    if (intent.kind === 'trainer_student') return `trainers/runs/${intent.attemptId}/student-out`
+    if (intent.kind === 'trainer_grade') return `trainers/runs/${intent.attemptId}/grade-out`
     const attempt = `competitions/${intent.competitionId}/s/${intent.submissionId}/attempts/${intent.attemptId}`
     return `${attempt}/${intent.kind === 'metric' ? 'score-out' : 'result'}`
   }
@@ -386,11 +389,17 @@ export class CompetitionJobs {
         : intent.kind === 'resolve' || intent.kind === 'verify'
           ? [mount('data', '/input', `dependencies/staging/${intent.preparationId}/input`, true),
               ...(intent.kind === 'verify' ? [mount('data', '/wheels', `dependencies/staging/${intent.preparationId}/wheels`, true)] : [mount('out', '/wheels', 'wheels')])]
-          : []
+          : intent.kind === 'trainer_student'
+            ? [mount('data', '/input', `trainers/runs/${intent.attemptId}/student-in`, true)]
+            : intent.kind === 'trainer_grade'
+              ? [mount('data', '/secret', `trainers/runs/${intent.attemptId}/secret`, true), mount('data', '/submission', `trainers/runs/${intent.attemptId}/grade-in`, true)]
+              : []
     const script = intent.kind === 'notebook' ? '/harness/run_notebook.py'
       : intent.kind === 'metric' ? '/harness/broker_score.py'
         : intent.kind === 'inventory' ? '/harness/broker_inventory.py'
-          : `/harness/broker_prepare.py ${intent.kind}`
+          : intent.kind === 'trainer_student' ? '/harness/trainer_harness.py --broker-student'
+            : intent.kind === 'trainer_grade' ? '/harness/trainer_harness.py --broker-grade'
+              : `/harness/broker_prepare.py ${intent.kind}`
     // Entrant stdout can be unbounded. Reports live in the bounded memory volume.
     const command = ['sh', '-c', `exec python -I -u ${script} >/dev/null 2>&1`]
     // The units of the cluster's GPU resource, in requests and limits alike:
@@ -424,7 +433,7 @@ export class CompetitionJobs {
       volumeMounts: [mount('out', '/out'), mount('work', '/work'), mount('tmp', '/tmp'),
         ...(packageRoom(intent) ? [mount('packages', '/packages')] : []),
         ...(this.shmMb(intent) ? [mount('shm', '/dev/shm')] : []),
-        mount('data', '/harness', intent.kind === 'notebook' || intent.kind === 'metric' ? 'competitions/harness' : 'dependencies/harness', true), ...input],
+        mount('data', '/harness', intent.kind === 'notebook' || intent.kind === 'metric' ? 'competitions/harness' : intent.kind === 'trainer_student' || intent.kind === 'trainer_grade' ? 'trainers/harness' : 'dependencies/harness', true), ...input],
     }
   }
   private pod(intent: CompetitionJobIntent, image: string, gpuImage: boolean): KubeObject {
@@ -866,6 +875,7 @@ function parseCollection(value: unknown, kind: CompetitionJobKind, target: numbe
     notebook: new Set(['run.json', 'progress.json', 'executed.ipynb', 'submission.csv']),
     metric: new Set(['score.json']), inventory: new Set(['inventory.json']),
     resolve: new Set(['resolved.json', 'progress.ndjson']), verify: new Set(['verified.json', 'progress.ndjson']),
+    trainer_student: new Set(['trainer-student.json']), trainer_grade: new Set(['trainer-grade.json']),
   }
   const seen = new Set<string>()
   let wheelBytes = 0
@@ -882,7 +892,9 @@ function parseCollection(value: unknown, kind: CompetitionJobKind, target: numbe
       file.name === 'run.json' && file.bytes > MiB ||
       file.name === 'inventory.json' && file.bytes > 2 * MiB ||
       file.name === 'resolved.json' && file.bytes > MiB ||
-      file.name === 'verified.json' && file.bytes > MiB)
+      file.name === 'verified.json' && file.bytes > MiB ||
+      file.name === 'trainer-student.json' && file.bytes > 16 * MiB ||
+      file.name === 'trainer-grade.json' && file.bytes > 4 * MiB)
       throw new RuntimeError('Exporter file exceeds its cap', 503)
     if (file.name.startsWith('wheels/')) wheelBytes += file.bytes
     sum += file.bytes

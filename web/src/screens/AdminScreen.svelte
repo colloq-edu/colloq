@@ -17,6 +17,8 @@
   const loadQuizEditor = () => import('@/admin/screens/QuizEditor.svelte')
   const loadQuizResults = () => import('@/admin/screens/QuizResults.svelte')
   import { readQuizRoute } from '@/admin/quizzes'
+  const loadTrainers = () => import('@/admin/screens/Trainers.svelte')
+  import { readAdminTrainerRoute } from '@/admin/trainers'
   const loadPublish = () => import('@/admin/screens/Publish.svelte')
   const loadTeachers = () => import('@/admin/screens/Teachers.svelte')
   const loadResourcesTab = () => import('@/admin/screens/ResourcesTab.svelte')
@@ -104,7 +106,9 @@
                   ? 'contests'
                   : path.startsWith('/admin/quizzes')
                     ? 'quizzes'
-                    : path.startsWith('/admin/courses')
+                    : path.startsWith('/admin/trainers')
+                      ? 'trainers'
+                      : path.startsWith('/admin/courses')
                       ? 'courses'
                       : 'seminars',
   )
@@ -113,7 +117,7 @@
    * single competition or course, or a class page opened from a course, is
    * not — and the rail asks for that number on its own (AdminShell).
    */
-  const LIST_PATHS = new Set(['/admin', '/admin/courses', '/admin/competitions', '/admin/contests', '/admin/quizzes', '/admin/environments', '/admin/teachers'])
+  const LIST_PATHS = new Set(['/admin', '/admin/courses', '/admin/competitions', '/admin/contests', '/admin/quizzes', '/admin/trainers', '/admin/environments', '/admin/teachers'])
   const listShown = $derived(LIST_PATHS.has(path.replace(/\/+$/, '') || '/admin'))
 
   /*
@@ -153,6 +157,7 @@
    */
   const quizRoute = $derived(readQuizRoute(path))
   const quizEditing = $derived(quizRoute?.screen === 'editor' ? quizRoute.id : null)
+  const trainerRoute = $derived(readAdminTrainerRoute(path))
   /* Publishing is an address too: it is the screen where a decision is made. */
   const publishing = $derived(/^\/admin\/publish\/([A-Za-z0-9_-]{1,64})/.exec(path)?.[1] ?? null)
   /* A machine that runs submissions is a page under Resources (admin/runners.ts · machinePagePath). */
@@ -437,6 +442,12 @@
           {/snippet}
         </Lazy>
       {/if}
+    {:else if tab === 'trainers'}
+      <Lazy load={loadTrainers}>
+        {#snippet children(Trainers)}
+          <Trainers open={trainerRoute.id} tab={trainerRoute.tab} {navigate} />
+        {/snippet}
+      </Lazy>
     {:else if tab === 'environments'}
       <Lazy load={loadEnvironments}>
         {#snippet children(Environments)}

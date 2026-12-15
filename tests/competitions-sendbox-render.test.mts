@@ -29,6 +29,7 @@ before(async () => {
     ['svelte', import.meta.resolve('svelte')],
     ['@/lib/entrantApi', new URL('../web/src/lib/entrantApi.ts', import.meta.url).href],
     ['@shared/i18n', new URL('../shared/i18n.ts', import.meta.url).href],
+    ['@shared/competitions', new URL('../shared/competitions.ts', import.meta.url).href],
     ['@shared/dependencies', new URL('../shared/dependencies.ts', import.meta.url).href],
     ['@/lib/competition-words', new URL('../web/src/lib/competition-words.ts', import.meta.url).href],
   ]) code = code.replaceAll(`'${from}'`, JSON.stringify(to))
@@ -77,9 +78,21 @@ test('the desktop strip leads with the rule, names what is free and draws the co
   assert.match(shown, /Лимит тратят только посылки с оценкой — сегодня осталось 3 из 5/)
   assert.match(shown, /Упавшие не считаются: ошибка в тетради, нехватка времени или памяти, ответ не принят, сбой проверки\./)
   assert.match(shown, /осталось 3 из 5 $/)
-  // Five cells, three of them filled.
-  assert.equal(body.match(/h-2 w-\[34px\] shrink-0 bg-brand-2/g)?.length, 3)
-  assert.equal(body.match(/h-2 w-\[34px\] shrink-0 border border-line/g)?.length, 2)
+  // Five cells, three of them filled, constrained to the 190 px button column.
+  assert.match(body, /max-w-\[190px\][^>]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*34px\)\)/)
+  assert.equal(body.match(/<span class="h-2 bg-brand-2 dark:bg-accent"><\/span>/g)?.length, 3)
+  assert.equal(body.match(/<span class="h-2 border border-line"><\/span>/g)?.length, 2)
+
+  // Ten cells shrink inside the same 190 px track instead of overflowing the box.
+  const ten = html(mine({ leftToday: 10, perDay: 10 }), false)
+  assert.match(ten, /max-w-\[190px\][^>]*grid-template-columns:\s*repeat\(10,\s*minmax\(0,\s*34px\)\)/)
+  assert.equal(ten.match(/<span class="h-2 bg-brand-2 dark:bg-accent"><\/span>/g)?.length, 10)
+  assert.doesNotMatch(ten, /w-\[34px\] shrink-0/)
+
+  // Past ten a day there is no meter, and the text column keeps its right padding.
+  const thirty = html(mine({ leftToday: 25, perDay: 30 }), false)
+  assert.doesNotMatch(thirty, /grid-template-columns/)
+  assert.match(thirty, /sm:pr-6/)
 })
 
 for (const phone of [false, true]) {
@@ -131,4 +144,28 @@ test('with a hidden test the box names it where the notebook is chosen', () => {
   assert.match(show(mine({}), false, { view: sealed }), /Для проверки тетрадь должна создать файл submission\.csv\. При проверке data\/test\.csv — скрытый тест\./)
   assert.match(show(mine({}), true, { view: sealed }), /Тетрадь должна создать submission\.csv\. При проверке data\/test\.csv — скрытый тест\./)
   assert.doesNotMatch(show(mine({}), false), /скрытый тест/)
+})
+
+test('in file-submission mode the box names the expected extension, 64 MB ceiling and file-only free refusals', () => {
+  const csvFileView = {
+    ...view,
+    competition: { ...view.competition, submissionKind: 'file', answerFile: 'submission.csv' },
+  } as unknown as EntrantCompetitionView
+  const desktopCsv = html(mine({}), false, { view: csvFileView })
+  assert.match(desktopCsv, /accept="\.csv"/)
+  assert.match(text(desktopCsv), /Перетащите файл \.csv/)
+  assert.match(text(desktopCsv), /Таблица \.csv до 64 МБ с колонкой id и прогнозами/)
+  assert.match(text(desktopCsv), /Отклонённые не считаются: ошибка формата файла, пропуски в ответах или сбой проверки\./)
+  assert.match(text(desktopCsv), /Посылка в очереди держит место и вернёт его, если ответ не принят\./)
+  assert.doesNotMatch(text(desktopCsv), /ошибка в тетради/)
+
+  const phoneJsonView = {
+    ...view,
+    competition: { ...view.competition, submissionKind: 'file', answerFile: 'predictions.json' },
+  } as unknown as EntrantCompetitionView
+  const phoneJson = html(mine({}), true, { view: phoneJsonView })
+  assert.match(phoneJson, /accept="\.json"/)
+  assert.match(text(phoneJson), /ВЫБРАТЬ ФАЙЛ \.JSON/)
+  assert.match(text(phoneJson), /Файл ответов \.json · до 64 МБ\./)
+  assert.doesNotMatch(text(phoneJson), /без доступа к интернету/)
 })

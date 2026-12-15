@@ -5,6 +5,7 @@
     | 'competitions'
     | 'contests'
     | 'quizzes'
+    | 'trainers'
     | 'environments'
     | 'oracle'
     | 'teachers'
@@ -26,6 +27,7 @@
     competitions = $state<number | null>(null)
     contests = $state<number | null>(null)
     quizzes = $state<number | null>(null)
+    trainers = $state<number | null>(null)
     teachers = $state<number | null>(null)
     environments = $state<number | null>(null)
 
@@ -67,6 +69,7 @@
           else if (tab === 'competitions') this.competitions = n
           else if (tab === 'contests') this.contests = n
           else if (tab === 'quizzes') this.quizzes = n
+          else if (tab === 'trainers') this.trainers = n
           else if (tab === 'teachers') this.teachers = n
           else if (tab === 'environments') this.environments = n
         } catch {
@@ -89,6 +92,7 @@
         ),
         ask('contests', this.contests, () => adminApi.contests.list().then((r) => r.contests.length)),
         ask('quizzes', this.quizzes, () => quizzesApi.list().then((r) => r.quizzes.length)),
+        ask('trainers', this.trainers, () => trainersAdminApi.list().then((r) => r.trainers.length)),
         ask('teachers', this.teachers, () => adminApi.listTeachers().then((l) => l.length)),
         ask('environments', this.environments, () =>
           adminApi.listEnvironments().then((r) => r.environments.length),
@@ -103,6 +107,7 @@
 <script lang="ts">
   import { tr } from '@shared/i18n'
   import LanguageMenu from '@/admin/ui/LanguageMenu.svelte'
+  import ConnectMcp from '@/admin/ui/ConnectMcp.svelte'
   import type { Snippet } from 'svelte'
   import Avatar from '@/components/ui/Avatar.svelte'
   import Icon, { type IconName } from '@/components/ui/Icon.svelte'
@@ -110,6 +115,7 @@
   import { adminAuth } from '@/admin/auth.svelte'
   import { adminApi } from '@/lib/adminApi'
   import { quizzesApi } from '@/admin/quizzes'
+  import { trainersAdminApi } from '@/admin/trainers'
   import { cn } from '@/lib/utils'
   import { colorForId } from '@shared/protocol'
   /*
@@ -134,6 +140,8 @@
   }
 
   let { tab, listShown = true, navigate, children }: Props = $props()
+
+  let mcpOpen = $state(false)
 
   interface NavItem {
     id: AdminTab
@@ -203,6 +211,13 @@
       icon: 'bolt',
       href: '/admin/quizzes',
       count: navCounts.quizzes,
+    },
+    {
+      id: 'trainers',
+      label: tr('admin.nav.trainers'),
+      icon: 'check',
+      href: '/admin/trainers',
+      count: navCounts.trainers,
     },
     {
       id: 'environments',
@@ -367,8 +382,21 @@
     {/if}
 
     {#if teacher}
+      <div class="{adminAuth.isOwner ? '' : 'mt-auto'} shrink-0 border-t border-white/10">
+        <button
+          type="button"
+          aria-label={tr('admin.mcp.nav')}
+          title={tr('admin.mcp.nav')}
+          onclick={() => (mcpOpen = true)}
+          class="flex h-11 w-full items-center justify-center gap-1 text-white/85 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:justify-start md:gap-[11px] md:px-5"
+        >
+          <Icon name="prompt" size={16} class="shrink-0 text-white/80" />
+          <span class="hidden flex-1 truncate text-left text-[14px] leading-5 md:block">{tr('admin.mcp.nav')}</span>
+          <span class="font-mono text-micro leading-4 md:hidden">MCP</span>
+        </button>
+      </div>
       <div
-        class="{adminAuth.isOwner ? '' : 'mt-auto border-t border-white/10'} flex min-h-[60px] shrink-0 flex-col items-center justify-center gap-1.5
+        class="border-t border-white/10 flex min-h-[60px] shrink-0 flex-col items-center justify-center gap-1.5
                py-2 md:flex-row md:justify-start md:gap-2.5 md:px-5 md:py-0"
       >
         <Avatar name={teacher.name} color={colorForId(teacher.id)} size="md" title={teacher.email} />
@@ -400,5 +428,8 @@
   -->
   <main class="competition-ui admin-ui flex min-w-0 flex-1 flex-col overflow-hidden">
     {@render children()}
+    {#if mcpOpen}
+      <ConnectMcp onclose={() => (mcpOpen = false)} />
+    {/if}
   </main>
 </div>

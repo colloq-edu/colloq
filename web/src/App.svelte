@@ -27,6 +27,7 @@
     readPublicRoute,
     readQuizRoute,
     readRoomRoute,
+    readTrainerRoute,
   } from '@/lib/routes'
   import { upgradeIfStaff } from '@/screens/staff'
   import { loadLocalizedScreen, reloadAreaMessages } from '@/lib/screen-language'
@@ -90,6 +91,7 @@
    * address of their own (docs/architecture/contests.md · §0).
    */
   const contest = $derived(readContestRoute(path))
+  const trainer = $derived(readTrainerRoute(path))
   /*
    * Quizzes (`/q`, `/q/<PIN>`, `/q/host/<runId>`): a phone in a hall with a
    * PIN and a name, or the projector (docs/architecture/quizzes.md · §7).
@@ -173,6 +175,14 @@
   const contestScreen = () =>
     (contestChunk ??= loadLocalizedScreen(
       () => import('@/screens/ContestScreen.svelte').then((m) => m.default),
+      'competitions',
+      language.current,
+    ))
+
+  let trainerChunk: Promise<typeof import('@/screens/TrainerScreen.svelte').default> | null = null
+  const trainerScreen = () =>
+    (trainerChunk ??= loadLocalizedScreen(
+      () => import('@/screens/TrainerScreen.svelte').then((m) => m.default),
       'competitions',
       language.current,
     ))
@@ -695,6 +705,12 @@
     <Splash />
   {:then QuizPage}
     <QuizPage route={quiz} onreplace={(next) => replace(next)} />
+  {/await}
+{:else if trainer}
+  {#await trainerScreen()}
+    <Splash />
+  {:then TrainerPage}
+    <TrainerPage route={trainer} onnavigate={(next) => navigate(next)} />
   {/await}
 {:else if isAdmin}
   {#await adminScreen()}

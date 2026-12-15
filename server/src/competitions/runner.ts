@@ -158,6 +158,8 @@ import {
   type StepLimits,
 } from './runner-port.js'
 import {
+  competitionAnswerFile,
+  isFileCompetition,
   LIMITS,
   isTerminal,
   notebookCellList,
@@ -509,7 +511,8 @@ function takeHead(lane: PumpLane, candidate: QueueRow, gpu: QueueGpu | undefined
   // The answer key's snapshot is a hard link and costs no disk, except
   // where the volume refuses links and it is copied: reserved for that case.
   let secretBytes = 0
-  try { secretBytes = competitionsFs.statSync(path.join(secretDir(candidate.competitionId), SOLUTION_FILE)).size } catch { /* no solution */ }
+  const secretName = listFiles(candidate.competitionId, 'hidden')[0]?.name ?? SOLUTION_FILE
+  try { secretBytes = competitionsFs.statSync(path.join(secretDir(candidate.competitionId), secretName)).size } catch { /* no solution */ }
   // A run on a hidden test composes its own data folder: hard links cost
   // nothing, but where the volume refuses them every file is copied.
   const sealedBytes = candidate.kind === 'notebook' ? sealedFileBytes(candidate.competitionId) : 0
@@ -1618,27 +1621,28 @@ export function clampCells<T extends { cell: number; cells: number }>(reported: 
  * volume refuses one), so up to 64 MB of it never sit in this process's memory
  * or on its event loop.
  */
-function answerIn(directory: string): { file: string } | string {
-  const file = path.join(directory, SUBMISSION_FILE)
+function answerIn(directory: string, targetFile = SUBMISSION_FILE): { file: string } | string {
+  const file = path.join(directory, targetFile)
   let info: fs.Stats
   try {
     info = competitionsFs.statSync(file)
   } catch {
-    return tr('competitions.answer.noFile', { file: SUBMISSION_FILE })
+    return tr('competitions.answer.noFile', { file: targetFile })
   }
-  if (!info.isFile()) return tr('competitions.answer.unreadable', { file: SUBMISSION_FILE })
+  if (!info.isFile()) return tr('competitions.answer.unreadable', { file: targetFile })
   if (info.size > LIMITS.submissionBytes) {
     return tr('competitions.answer.tooLarge', {
-      file: SUBMISSION_FILE,
+      file: targetFile,
       count: Math.round(LIMITS.submissionBytes / MB),
     })
   }
   return { file }
 }
 
-/** Rescoring: the metric over the stored answer, without executing the notebook again. */
+/** Rescoring (or first scoring of a direct file submission): the metric over the stored answer, without executing a notebook. */
 async function scoreOnly(competition: Competition, submission: Submission, row: QueueRow, provenance: AttemptProvenance, secrets: Promise<unknown>): Promise<void> {
-  const answer = answerIn(resultDir(competition.id, submission.id))
+  const targetFile = competitionAnswerFile(competition)
+  const answer = answerIn(resultDir(competition.id, submission.id), targetFile)
   if (typeof answer === 'string') {
     /*
      * There is nothing to rescore: the answer left the disk (cleanup of old
@@ -1649,8 +1653,8 @@ async function scoreOnly(competition: Competition, submission: Submission, row: 
      */
     updateSubmission(submission.id, {
       state: 'metricFailed',
-      stage: 'check',
-      teacherError: tr('competitions.answer.gone', { file: SUBMISSION_FILE }),
+      stage: isFileCompetition(competition) ? 'score' : 'check',
+      teacherError: tr('competitions.answer.gone', { file: targetFile }),
     })
     return
   }
@@ -1662,7 +1666,9 @@ async function scoreOnly(competition: Competition, submission: Submission, row: 
   })
   // The stored answer was made on the hidden test if any run of this
   // submission read it: a rescore cleans the metric's words the same way.
-  await scoreStep(competition, submission, answer.file, submission.durationMs ?? 0, null, row, provenance, secrets, !!submission.sealedInputs)
+  // For a file competition there was no notebook step, so durationMs starts from 0.
+  const priorWall = isFileCompetition(competition) ? 0 : (submission.durationMs ?? 0)
+  await scoreStep(competition, submission, answer.file, priorWall, null, row, provenance, secrets, !!submission.sealedInputs)
 }
 
 /**
@@ -1968,8 +1974,10 @@ async function scoreStep(
   }
 
   const secrets = attemptDir(competition.id, submission.id, row.attemptId!, 'secret')
+  const solutionFile = listFiles(competition.id, 'hidden')[0]?.name ?? SOLUTION_FILE
+  const submissionFile = competitionAnswerFile(competition)
   const missing = !competition.metric.code.trim() ? tr('competitions.answer.noMetric') :
-    !competitionsFs.existsSync(path.join(secrets, SOLUTION_FILE)) ? tr('competitions.answer.noSolution', { file: SOLUTION_FILE }) : null
+    !competitionsFs.existsSync(path.join(secrets, solutionFile)) ? tr('competitions.answer.noSolution', { file: solutionFile }) : null
   if (missing) {
     updateSubmission(submission.id, {
       state: 'metricFailed',
@@ -1994,7 +2002,7 @@ async function scoreStep(
   // for a file the metric only reads, and a new answer promoted meanwhile
   // renames a new inode over `out/` and leaves this one the bytes it scores.
   const scoreInput = attemptDir(competition.id, submission.id, row.attemptId!, 'score')
-  await placeCompetitionFile(answerFile, path.join(scoreInput, SUBMISSION_FILE))
+  await placeCompetitionFile(answerFile, path.join(scoreInput, submissionFile))
   const outDir = attemptDir(competition.id, submission.id, row.attemptId!, 'score-out')
   if (runner.backend !== 'test') {
     letContainerRead(secrets)
@@ -2013,7 +2021,9 @@ async function scoreStep(
       attemptId: row.attemptId!,
       signal: aborters.get(row.attemptId!)?.signal,
       secretDir: secrets,
+      solutionFile,
       submissionDir: scoreInput,
+      submissionFile,
       outDir,
       // Always on this server, so never more CPUs than it has (homeLimits).
       limits: homeLimits(limitsFor(competition, 'metric')),
@@ -2086,8 +2096,9 @@ async function scoreStep(
 function snapshotSecrets(competition: Competition, submission: Submission, row: QueueRow): Promise<void> {
   const directory = attemptDir(competition.id, submission.id, row.attemptId!, 'secret')
   competitionsFs.writeFileSync(path.join(directory, METRIC_NAME), Buffer.from(`${competition.metric.code}\n`), { mode: 0o600 })
-  const solution = path.join(secretDir(competition.id), SOLUTION_FILE)
-  return competitionsFs.existsSync(solution) ? placeCompetitionFile(solution, path.join(directory, SOLUTION_FILE)) : Promise.resolve()
+  const solutionFile = listFiles(competition.id, 'hidden')[0]?.name ?? SOLUTION_FILE
+  const solution = path.join(secretDir(competition.id), solutionFile)
+  return competitionsFs.existsSync(solution) ? placeCompetitionFile(solution, path.join(directory, solutionFile)) : Promise.resolve()
 }
 
 /**
@@ -2813,8 +2824,10 @@ export function rescoreCompetition(competitionId: string): number {
 /** Whether the submission's answer is still on disk: what a metric-only rescore reads. */
 export function hasStoredAnswer(competitionId: string, submissionId: string): boolean {
   try {
+    const competition = getCompetition(competitionId)
+    const targetFile = competition ? competitionAnswerFile(competition) : SUBMISSION_FILE
     return competitionsFs.existsSync(
-      path.join(resultDir(competitionId, submissionId), SUBMISSION_FILE),
+      path.join(resultDir(competitionId, submissionId), targetFile),
     )
   } catch {
     return false

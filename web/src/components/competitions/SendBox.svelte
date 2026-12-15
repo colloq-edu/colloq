@@ -14,6 +14,13 @@
    * a check, it is a punishment.
    */
   import { onMount } from 'svelte'
+  import {
+    answerExtension,
+    competitionAnswerFile,
+    isCsvAnswer,
+    isFileCompetition,
+    LIMITS,
+  } from '@shared/competitions'
   import { dependencyErrorText, dependencySize, packagesFit, packagesMemoryParams, packagesRoomMb, type DependencyOverview } from '@shared/dependencies'
   import { entrantApi } from '@/lib/entrantApi'
   import {
@@ -21,6 +28,7 @@
     attemptsExhausted,
     attemptsNote,
     attemptsSpentWords,
+    fileSize,
     lastScoringNote,
     ownOrdinals,
     passedDeadline,
@@ -28,6 +36,7 @@
     quotaCells,
     quotaLead,
     quotaMeterWords,
+    rowsWords,
     submissionOrdinal,
   } from '@/lib/competition-words'
   import { tr } from '@shared/i18n'
@@ -53,7 +62,20 @@
 
   const { view, mine, phone, busy, refusal, onsend, onrefuse, now = Date.now() }: Props = $props()
 
+  const fileMode = $derived(isFileCompetition(view.competition))
+  const expectedFile = $derived(competitionAnswerFile(view.competition))
+  const expectedExt = $derived(answerExtension(view.competition))
+  const csvFile = $derived(isCsvAnswer(view.competition))
+  const maxFileMb = Math.round(LIMITS.submissionBytes / (1024 * 1024))
+
+  interface AnswerFilePreview {
+    sizeWords: string
+    rows: number | null
+    columns: string[] | null
+  }
+
   let chosenFile = $state<File | null>(null)
+  let filePreview = $state<AnswerFilePreview | null>(null)
   let dependencies = $state<DependencyOverview | null>(null)
   let bundleId = $state('')
   let packageError = $state('')
@@ -69,6 +91,10 @@
   const memoryMb = $derived(view.competition.limits.memoryMb)
   const chosenFits = $derived(!chosenBundle || packagesFit(chosenBundle.installedBytes, memoryMb))
   async function loadPackages(): Promise<void> {
+    if (fileMode) {
+      loadingPackages = false
+      return
+    }
     loadingPackages = true
     try {
       const next = await entrantApi.dependencies(view.competition.slug)
@@ -79,11 +105,106 @@
     finally { loadingPackages = false }
   }
   onMount(() => { void loadPackages() })
+  function parseDelimitedPreview(bytes: Uint8Array, sep: ',' | '\t'): { rows: number; columns: string[] } | null {
+    if (bytes.length === 0) return null
+    let startIdx = 0
+    if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+      startIdx = 3
+    }
+    const sepByte = sep === '\t' ? 0x09 : 0x2c
+    let inQuote = false
+    let records = 0
+    let headerEnd = -1
+    let started = false
+    for (let i = startIdx; i < bytes.length; i++) {
+      const b = bytes[i]
+      if (b === 0) return null
+      if (b === 0x22) {
+        if (inQuote && bytes[i + 1] === 0x22) {
+          i++
+          started = true
+          continue
+        }
+        inQuote = !inQuote
+        started = true
+        continue
+      }
+      if (!inQuote && b === 0x0a) {
+        if (started) {
+          if (headerEnd < 0) headerEnd = bytes[i - 1] === 0x0d ? i - 1 : i
+          else records++
+        }
+        started = false
+        continue
+      }
+      if (b !== 0x0d) started = true
+    }
+    if (started) {
+      if (headerEnd < 0) headerEnd = bytes.length
+      else records++
+    }
+    if (headerEnd < 0) return null
+    const headerLine = new TextDecoder('utf-8').decode(bytes.subarray(startIdx, headerEnd))
+    const cols: string[] = []
+    let field = ''
+    let q = false
+    for (let i = 0; i < headerLine.length; i++) {
+      const ch = headerLine[i]
+      if (ch === '"') {
+        if (q && headerLine[i + 1] === '"') {
+          field += '"'
+          i++
+          continue
+        }
+        q = !q
+        continue
+      }
+      if (!q && ch.charCodeAt(0) === sepByte) {
+        cols.push(field.trim())
+        field = ''
+        continue
+      }
+      field += ch
+    }
+    cols.push(field.trim())
+    return { rows: records, columns: cols.length === 1 && cols[0] === '' ? [] : cols }
+  }
+
+  async function inspectAnswerFile(file: File): Promise<void> {
+    const base: AnswerFilePreview = { sizeWords: fileSize(file.size), rows: null, columns: null }
+    filePreview = base
+    const lower = file.name.toLowerCase()
+    if (!lower.endsWith('.csv') && !lower.endsWith('.tsv')) return
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer())
+      if (chosenFile !== file) return
+      const parsed = parseDelimitedPreview(buf, lower.endsWith('.tsv') ? '\t' : ',')
+      if (parsed) {
+        filePreview = {
+          sizeWords: base.sizeWords,
+          rows: parsed.rows,
+          columns: parsed.columns,
+        }
+      }
+    } catch {
+      // Server-side intake performs the authoritative check on submit.
+    }
+  }
+
+  async function confirmFileSend(): Promise<void> {
+    if (!chosenFile || blocked) return
+    const answer = await onsend(chosenFile, null)
+    if (!answer) return
+    chosenFile = null
+    filePreview = null
+    sent = { id: answer.submission.id, number: answer.submission.number }
+  }
   async function confirmSend(): Promise<void> {
     if (!chosenFile || blocked || loadingPackages || packageError || !chosenFits) return
     const answer = await onsend(chosenFile, bundleId || null)
     if (!answer) return
     chosenFile = null
+    filePreview = null
     sent = { id: answer.submission.id, number: answer.submission.number }
   }
 
@@ -123,6 +244,7 @@
    * because this is the tab people send from.
    */
   const sealedSentence = $derived.by(() => {
+    if (fileMode) return ''
     const names = (view.sealedFiles ?? []).map((file) => `data/${file.name}`)
     return names.length === 0 ? '' : tr('competitions.p.sealedAtCheck', { count: names.length, files: names.join(', ') })
   })
@@ -143,7 +265,11 @@
    * phone's: the midnight it ends at is named with its zone.
    */
   const lead = $derived(showQuota ? quotaLead(mine) : '')
-  const free = $derived(showQuota && mine.leftToday !== null ? tr('competitions.p.quotaFree') : '')
+  const free = $derived(
+    showQuota && mine.leftToday !== null
+      ? tr(fileMode ? 'competitions.p.quotaFreeFile' : 'competitions.p.quotaFree')
+      : '',
+  )
   const cells = $derived(showQuota ? quotaCells(mine.leftToday, mine.perDay) : null)
   const exhausted = $derived(attemptsExhausted(mine.failedAttempts))
   /*
@@ -152,7 +278,13 @@
    * rather than after an upload that is refused anyway.
    */
   const attemptsWords = $derived(
-    !takes ? '' : exhausted ? attemptsSpentWords(mine.failedAttempts, mine.resetsAt, mine.dayZone) : attemptsNote(mine.failedAttempts),
+    !takes
+      ? ''
+      : exhausted
+        ? attemptsSpentWords(mine.failedAttempts, mine.resetsAt, mine.dayZone)
+        : (mine.failedAttempts?.used ?? 0) > 0
+          ? attemptsNote(mine.failedAttempts)
+          : '',
   )
   const phoneLine = $derived(showQuota ? phoneQuota(mine) : '')
   const unavailable = $derived(view.capabilities?.execution.available === false)
@@ -178,15 +310,52 @@
       : 'bg-brand text-white hover:bg-brand-2 disabled:bg-faint',
   )
 
+  const dropTitleWords = $derived(
+    fileMode ? tr('competitions.p.dropFileTitle', { ext: expectedExt }) : tr('competitions.p.dropTitle'),
+  )
+  const dropSubtitleWords = $derived(
+    fileMode
+      ? csvFile
+        ? tr('competitions.p.dropFileNoteCsv', { ext: expectedExt, mb: maxFileMb })
+        : tr('competitions.p.dropFileNoteAny', { ext: expectedExt, mb: maxFileMb, file: expectedFile })
+      : [tr('competitions.p.dropNeedsCsv'), sealedSentence].filter(Boolean).join(' '),
+  )
+  const sendingWords = $derived(tr(fileMode ? 'competitions.p.sendingFile' : 'competitions.p.sending'))
+  const phoneButtonWords = $derived(
+    fileMode
+      ? tr('competitions.p.pickAnswerPhone', { ext: expectedExt.toUpperCase() })
+      : tr('competitions.p.pickFilePhone'),
+  )
+
   function take(list: FileList | null | undefined): void {
     if (blocked) return
     const file = list?.[0]
     if (!file) return
+    if (fileMode) {
+      if (!file.name.toLowerCase().endsWith(expectedExt)) {
+        onrefuse(tr('competitions.refusal.wrongExtension', { ext: expectedExt }))
+        return
+      }
+      if (file.size === 0) {
+        onrefuse(tr('competitions.refusal.emptyFile', { ext: expectedExt }))
+        return
+      }
+      if (file.size > LIMITS.submissionBytes) {
+        onrefuse(tr('competitions.refusal.fileTooBig', { count: maxFileMb }))
+        return
+      }
+      chosenFile = file
+      sent = null
+      onrefuse('')
+      void inspectAnswerFile(file)
+      return
+    }
     if (!file.name.toLowerCase().endsWith('.ipynb')) {
       onrefuse(tr('competitions.refusal.notIpynb'))
       return
     }
     chosenFile = file
+    filePreview = null
     sent = null
     onrefuse('')
   }
@@ -200,7 +369,7 @@
       <div class="flex flex-col gap-1">
         <p class="text-ui font-bold text-ink">{tr('competitions.p.lateTitle')}</p>
         <p class="text-2xs text-muted">
-          {[passed ? tr('competitions.p.deadlinePassed', passed) : '', tr('competitions.p.lateNotePhone')]
+          {[passed ? tr('competitions.p.deadlinePassed', passed) : '', tr(fileMode ? 'competitions.p.lateNotePhoneFile' : 'competitions.p.lateNotePhone')]
             .filter(Boolean)
             .join(' ')}
         </p>
@@ -211,7 +380,7 @@
         disabled={blocked}
         onclick={() => input?.click()}
       >
-        {busy ? tr('competitions.p.sending') : tr('competitions.p.pickFilePhone')}
+        {busy ? sendingWords : phoneButtonWords}
       </button>
       {#if phoneLine || attemptsWords}
         <p class="text-2xs text-muted">
@@ -227,15 +396,17 @@
       onclick={() => input?.click()}
     >
       {busy
-        ? tr('competitions.p.sending')
+        ? sendingWords
         : replacing
           ? tr('competitions.p.replaceButton', { number: replaces!.number })
-          : tr('competitions.p.pickFilePhone')}
+          : phoneButtonWords}
     </button>
     <p class="text-2xs leading-[18px] text-muted">
-      {[tr('competitions.p.phoneNeedsCsv'), sealedSentence].filter(Boolean).join(' ')}{#if phoneLine}<br />{phoneLine}{/if}{#if attemptsWords}<br /><span
+      {fileMode
+        ? tr('competitions.p.phoneAnswerNote', { ext: expectedExt, mb: maxFileMb })
+        : [tr('competitions.p.phoneNeedsCsv'), sealedSentence].filter(Boolean).join(' ')}{#if fileMode && lastNote}<br />{lastNote}{/if}{#if phoneLine}<br />{phoneLine}{/if}{#if attemptsWords}<br /><span
           class={exhausted ? 'text-warning' : ''}>{attemptsWords}</span
-        >{/if}<br />{tr('competitions.p.phoneLimits', { count: minutes })}
+        >{/if}{#if !fileMode}<br />{tr('competitions.p.phoneLimits', { count: minutes })}{/if}
     </p>
   {:else}
     <div
@@ -243,7 +414,7 @@
         ? 'border-accent bg-accent/5'
         : 'border-brand-2'}"
       role="region"
-      aria-label={tr('competitions.p.dropTitle')}
+      aria-label={dropTitleWords}
       ondragover={(event) => {
         event.preventDefault()
         dragging = true
@@ -271,10 +442,10 @@
             -->
             <p class="text-title font-bold leading-6 text-ink">
               {dragging
-                ? tr('competitions.p.dropHere')
+                ? tr(fileMode ? 'competitions.p.dropFileHere' : 'competitions.p.dropHere')
                 : replacing
                   ? tr('competitions.p.dropReplaceTitle', { number: replaces!.number })
-                  : tr('competitions.p.dropTitle')}
+                  : dropTitleWords}
             </p>
             {#if replacing}
               <p class="text-ui leading-5 text-muted">{tr('competitions.p.dropReplaceNote', { number: replaces!.number })}</p>
@@ -283,8 +454,11 @@
                 <p class="text-ui leading-5 text-ink">{tr('competitions.p.lateDropNote')}</p>
               {/if}
               <p class="text-ui leading-5 text-muted">
-                {[tr('competitions.p.dropNeedsCsv'), sealedSentence].filter(Boolean).join(' ')}
+                {dropSubtitleWords}
               </p>
+              {#if fileMode && lastNote}
+                <p class="text-2xs leading-5 text-ink">{lastNote}</p>
+              {/if}
             {/if}
           </div>
         </div>
@@ -296,7 +470,7 @@
             onclick={() => input?.click()}
           >
             {busy
-              ? tr('competitions.p.sending')
+              ? sendingWords
               : replacing
                 ? tr('competitions.p.replaceButton', { number: replaces!.number })
                 : tr('competitions.p.pickFile')}
@@ -307,7 +481,9 @@
         <!-- The day in one strip (C1): the rule and the count, what is free,
              and the ceiling on failures, quietest last; the meter beside them
              says the count again for the eye that does not read. -->
-        <div class="flex flex-col gap-3 border-t border-dashed border-line px-6 pb-4 pt-3.5 sm:flex-row sm:items-start sm:pl-[70px] sm:pr-0">
+        <div
+          class="flex flex-col gap-3 border-t border-dashed border-line px-6 pb-4 pt-3.5 sm:flex-row sm:items-start sm:pl-[70px] {cells && mine.leftToday !== null ? 'sm:pr-0' : 'sm:pr-6'}"
+        >
           <div class="flex min-w-0 grow flex-col gap-1">
             {#if lead}
               <p class="text-ui leading-5 text-ink">{lead}</p>
@@ -321,9 +497,13 @@
           </div>
           {#if cells && mine.leftToday !== null}
             <div class="flex shrink-0 flex-col items-start gap-2 pt-1 sm:w-[238px] sm:items-center sm:px-6">
-              <div class="flex gap-1" aria-hidden="true">
+              <div
+                class="grid w-full max-w-[190px] gap-1 sm:justify-center"
+                style:grid-template-columns="repeat({cells.length}, minmax(0, 34px))"
+                aria-hidden="true"
+              >
                 {#each cells as filled, index (index)}
-                  <span class="h-2 w-[34px] shrink-0 {filled ? 'bg-brand-2 dark:bg-accent' : 'border border-line'}"></span>
+                  <span class="h-2 {filled ? 'bg-brand-2 dark:bg-accent' : 'border border-line'}"></span>
                 {/each}
               </div>
               <span class="font-mono text-2xs font-bold text-ink">{quotaMeterWords(mine.leftToday, mine.perDay)}</span>
@@ -334,7 +514,57 @@
     </div>
   {/if}
 
-  {#if chosenFile}
+  {#if chosenFile && fileMode}
+    <div class="space-y-2.5 border border-line bg-surface p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <strong class="block break-all font-mono text-ui text-ink">{chosenFile.name}</strong>
+          {#if filePreview}
+            <p class="pt-0.5 text-2xs text-muted">
+              {#if filePreview.rows !== null && filePreview.columns !== null}
+                {tr('competitions.p.filePreviewMeta', {
+                  size: filePreview.sizeWords,
+                  rows: rowsWords(filePreview.rows),
+                  columns: filePreview.columns.slice(0, 6).join(', ') + (filePreview.columns.length > 6 ? ' …' : ''),
+                })}
+              {:else}
+                {filePreview.sizeWords}
+              {/if}
+            </p>
+          {/if}
+        </div>
+        <button
+          type="button"
+          class="min-h-9 text-2xs text-accent-text underline"
+          disabled={busy}
+          onclick={() => {
+            chosenFile = null
+            filePreview = null
+          }}
+        >
+          {tr('competitions.p.pickAnotherFile')}
+        </button>
+      </div>
+      <p class="text-2xs text-muted">{tr('competitions.p.fileConfirmHint')}</p>
+      {#if lastNote}
+        <p class="text-2xs text-ink">{lastNote}</p>
+      {/if}
+      <div class="flex flex-wrap items-center gap-3 pt-0.5">
+        <button
+          type="button"
+          class="min-h-10 px-5 text-micro font-black uppercase tracking-label {button}"
+          disabled={blocked}
+          onclick={confirmFileSend}
+        >
+          {busy
+            ? sendingWords
+            : replacing
+              ? tr('competitions.p.sendReplacing', { number: replaces!.number })
+              : tr('competitions.p.sendAnswerButton')}
+        </button>
+      </div>
+    </div>
+  {:else if chosenFile}
     <div class="space-y-3 border border-line bg-surface p-4 text-[15px]">
       <div class="flex flex-wrap items-center justify-between gap-2"><strong class="break-all text-ink">{chosenFile.name}</strong><button type="button" class="min-h-10 text-[14px] text-accent-text underline" disabled={busy} onclick={() => (chosenFile = null)}>{tr('dependencies.removeFile')}</button></div>
       <label class="block text-[14px] font-bold text-ink" for="submission-packages">{tr('dependencies.sendWith')}</label>
@@ -388,7 +618,7 @@
     class="hidden"
     type="file"
     disabled={blocked}
-    accept=".ipynb,application/x-ipynb+json"
+    accept={fileMode ? expectedExt : '.ipynb,application/x-ipynb+json'}
     bind:this={input}
     onchange={(event) => {
       const target = event.currentTarget

@@ -905,6 +905,93 @@ export function endQuizRun(runId: string): void {
   if (live) end(live)
 }
 
+export type QuizHostControlAction =
+  | { kind: 'start' }
+  | { kind: 'next' }
+  | { kind: 'reveal' }
+  | { kind: 'end' }
+  | { kind: 'lock'; on: boolean }
+  | { kind: 'kick'; playerId: string }
+
+export interface LiveQuizControlView {
+  runId: string
+  quizId: string
+  title: string
+  pin: string | null
+  phase: StoredRun['phase']
+  locked: boolean
+  current: number
+  totalQuestions: number
+  currentPrompt: string | null
+  activePlayers: number
+  answeredPlayers: number
+  opensAt: number | null
+  closesAt: number | null
+  endedAt: number | null
+  players: { id: string; name: string }[]
+}
+
+function buildControlView(live: Live): LiveQuizControlView {
+  const snap = snapshotOf(live)
+  const run = live.run
+  const q = run.questions[run.current] ?? null
+  return {
+    runId: run.id,
+    quizId: run.quizId,
+    title: run.title,
+    pin: run.pin,
+    phase: run.phase,
+    locked: run.locked,
+    current: run.current,
+    totalQuestions: run.questions.length,
+    currentPrompt: q?.prompt ?? null,
+    activePlayers: snap.active.length,
+    answeredPlayers: snap.answered,
+    opensAt: run.opensAt,
+    closesAt: run.closesAt,
+    endedAt: run.endedAt,
+    players: snap.active.map((p) => ({ id: p.id, name: p.name })),
+  }
+}
+
+/** Read current live run snapshot for teacher tools and MCP facilitation. */
+export function liveQuizControlView(runId: string): LiveQuizControlView | null {
+  const live = liveOf(runId)
+  return live ? buildControlView(live) : null
+}
+
+/** Drive a live quiz run synchronously on behalf of an authorized teacher host. */
+export function controlQuizRun(
+  runId: string,
+  action: QuizHostControlAction,
+): LiveQuizControlView | null {
+  const live = liveOf(runId)
+  if (!live) return null
+  switch (action.kind) {
+    case 'start':
+      if (live.run.phase === 'lobby' && live.run.endedAt === null) {
+        enterQuestion(live, 0)
+      }
+      break
+    case 'next':
+      if (live.run.endedAt === null) next(live)
+      break
+    case 'reveal':
+      if (live.run.endedAt === null) reveal(live)
+      break
+    case 'lock':
+      setLocked(live, action.on)
+      break
+    case 'kick':
+      kick(live, action.playerId)
+      break
+    case 'end':
+      end(live)
+      return buildControlView(live)
+  }
+  return buildControlView(live)
+}
+
 /** The sockets of a run about to be deleted are told it is gone (4404) and the memory dropped. */
 function gone(live: Live): void {
   for (const sock of live.sockets) closeSocket(sock, QUIZ_CLOSE_GONE)

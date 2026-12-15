@@ -49,6 +49,7 @@ installed one.
 | `env use` · `env switch`        | Make an environment the default for new classes                     |
 | `status`                        | What is on this machine right now: one screen, no network           |
 | `doctor`                        | Check that everything is in place before a class                    |
+| `mcp`                           | Start a local stdio MCP server for AI assistants                    |
 
 `start` takes `--share`, `--host <name>`, `--detach`, `--port <port>`,
 `--no-open` and `--fast`. Publishing happens only on an explicit `--share` or

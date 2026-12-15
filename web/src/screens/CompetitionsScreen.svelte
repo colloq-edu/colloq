@@ -22,7 +22,7 @@
    */
   import { untrack } from 'svelte'
   import { tr } from '@shared/i18n'
-  import { isTerminal, placeShift } from '@shared/competitions'
+  import { isFileCompetition, isTerminal, placeShift } from '@shared/competitions'
   import type {
     EntrantBoardLine,
     EntrantCompetitionList,
@@ -37,6 +37,7 @@
   import BoardView from '@/components/competitions/BoardView.svelte'
   import CompetitionsList from '@/components/competitions/CompetitionsList.svelte'
   import ContestsList from '@/components/contests/ContestsList.svelte'
+  import TrainersList from '@/components/trainers/TrainersList.svelte'
   import Conditions from '@/components/competitions/Conditions.svelte'
   import JoinStep from '@/components/competitions/JoinStep.svelte'
   import KeyPanel from '@/components/competitions/KeyPanel.svelte'
@@ -48,6 +49,8 @@
   import { firstScreenReady } from '@/lib/boot'
   import { acceptsUploads, boardPlaces, clockStep, gpuCondition, standingsClosed } from '@/lib/competition-words'
   import { entrantApi, EntrantApiError } from '@/lib/entrantApi'
+  import { trainerApi } from '@/lib/trainerApi'
+  import type { EntrantTrainerRow } from '@shared/trainers-entrant'
   import { contestApi } from '@/lib/contestApi'
   import type { EntrantContestRow } from '@shared/contests-entrant'
   import { COMPETITIONS_LANDING, type CompetitionRoute, type CompetitionView } from '@/lib/routes'
@@ -86,6 +89,7 @@
   let list = $state<EntrantCompetitionList | null>(null)
   /** The contests on the same list (ContestsList): another door, the same person. */
   let contests = $state<EntrantContestRow[]>([])
+  let trainers = $state<EntrantTrainerRow[]>([])
   let page = $state<EntrantCompetitionView | null>(null)
   let mine = $state<EntrantSubmissions | null>(null)
   let board = $state<EntrantLeaderboard | null>(null)
@@ -123,7 +127,13 @@
   let final = $state(false)
 
   const name = $derived(me?.entrant?.name ?? null)
-  const tab: CompetitionView = $derived(route.view === 'list' ? 'task' : route.view)
+  const tab: CompetitionView = $derived(
+    route.view === 'list'
+      ? 'task'
+      : route.view === 'dependencies' && page !== null && isFileCompetition(page.competition)
+        ? 'submissions'
+        : route.view,
+  )
 
   // Each completion belongs to the route and identity that started it.
   // The generation also protects alpha → list → alpha transitions.
@@ -267,6 +277,16 @@
     }
   }
 
+  async function loadTrainers(): Promise<void> {
+    const context = requestContext()
+    try {
+      const fresh = await trainerApi.list()
+      if (currentContext(context)) trainers = fresh.trainers
+    } catch {
+      if (currentContext(context)) trainers = []
+    }
+  }
+
   async function loadPage(slug: string): Promise<void> {
     const context = requestContext()
     try {
@@ -329,6 +349,7 @@
       boardClosed = false
       list = null
       contests = []
+      trainers = []
       final = false
       ready = false
       failure = null
@@ -351,6 +372,7 @@
     if (slug === null) {
       void loadList()
       void loadContests()
+      void loadTrainers()
       return
     }
     void loadPage(slug)
@@ -718,6 +740,11 @@
           {#if contests.length > 0}
             <div class="mt-12">
               <ContestsList rows={contests} {now} onopen={onnavigate} />
+            </div>
+          {/if}
+          {#if trainers.length > 0}
+            <div class="mt-12">
+              <TrainersList rows={trainers} {now} onopen={onnavigate} />
             </div>
           {/if}
         </div>

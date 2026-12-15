@@ -720,9 +720,31 @@ del _colloq_lines_at_once
  */
 const COLLOQ_METRIC = `"""What the metric code imports from us."""
 
+from __future__ import annotations
+
+import os
+
+from colloq_split import split_rows
+
 
 class ParticipantVisibleError(Exception):
     """An error whose text is shown to the participant verbatim."""
+
+
+def split_parts(ids) -> list[str]:
+    """Return ['public' | 'private', ...] aligned with ids using the competition's share and seed."""
+    percent = float(os.environ.get("COMP_PUBLIC_PERCENT", "30"))
+    seed = os.environ.get("COMP_SPLIT_SEED", "")
+    return split_rows([str(value) for value in ids], percent, seed)
+
+
+def split_ids(ids) -> tuple[set[str], set[str]]:
+    """Split item identifiers into (public_ids, private_ids) deterministically."""
+    keys = [str(value) for value in ids]
+    parts = split_parts(keys)
+    public_ids = {key for key, part in zip(keys, parts) if part == "public"}
+    private_ids = {key for key, part in zip(keys, parts) if part == "private"}
+    return public_ids, private_ids
 `
 
 /**
@@ -863,7 +885,10 @@ import time
 import traceback
 from pathlib import Path
 
-import pandas as pd
+try:
+    import pandas as pd
+except ModuleNotFoundError:
+    pd = None  # type: ignore[assignment]
 
 sys.path.insert(0, str(Path(__file__).parent))
 from colloq_metric import ParticipantVisibleError  # noqa: E402
@@ -899,13 +924,20 @@ def whole_spelling(value):
     return str(int(text.split(".")[0])) if SPELLED_WHOLE.fullmatch(text) else value
 
 
-def load_metric():
+def load_metric_module():
     """The teacher's code as a module — no exec(), no shared namespace."""
     spec = importlib.util.spec_from_file_location("colloq_teacher_metric", METRIC)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load metric from {METRIC}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if not hasattr(module, "score") and not hasattr(module, "score_files"):
+        raise RuntimeError("metric.py defines neither score(solution, submission) nor score_files(solution, submission)")
+    return module
+
+
+def load_metric():
+    module = load_metric_module()
     if not hasattr(module, "score"):
         raise RuntimeError("metric.py defines no score(solution, submission)")
     return module.score
@@ -1183,6 +1215,15 @@ def participant_failure(exc: ParticipantVisibleError) -> dict:
     return {"status": "participant_error", "message": text}
 
 
+def check_number(value, part: str) -> float | None:
+    if value is None:
+        return None
+    number = float(value)
+    if number != number or number in (float("inf"), float("-inf")):
+        raise RuntimeError(f"metric returned {number!r} on the {part} part")
+    return number
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     result: dict = {"status": "metric_error"}
@@ -1194,40 +1235,66 @@ def main() -> int:
     # turning into a missing value.
     ids_as_text = {ID_COLUMN: str}
     try:
-        solution = pd.read_csv(SOLUTION, converters=ids_as_text)
-        if ID_COLUMN not in solution.columns:
-            raise RuntimeError(f"solution.csv has no column {ID_COLUMN!r}")
-        try:
-            submission = pd.read_csv(SUBMISSION, converters=ids_as_text)
-        except Exception as exc:  # noqa: BLE001
-            raise ParticipantVisibleError(
-                json.dumps({"code": "unparsable", "params": {"reason": f"{type(exc).__name__}: {exc}"[:300]}})
-            ) from exc
-        scorer = load_metric()
-        aligned = align(solution, submission)
-        parts = plan_split(solution)
-        scores: dict[str, float | None] = {}
-        counts: dict[str, int] = {}
-        for name in ("public", "private"):
-            rows = [index for index, part in enumerate(parts) if part == name]
-            counts[name] = len(rows)
-            if not rows:
-                scores[name] = None
-                continue
-            value = scorer(
-                solution.iloc[rows].drop(columns=[USAGE_COLUMN], errors="ignore").reset_index(drop=True),
-                aligned.iloc[rows].reset_index(drop=True),
-            )
-            value = float(value)
-            if value != value or value in (float("inf"), float("-inf")):
-                raise RuntimeError(f"score() returned {value!r} on the {name} rows")
-            scores[name] = value
-        result = {
-            "status": "ok",
-            "public": scores.get("public"),
-            "private": scores.get("private"),
-            "rows": counts,
-        }
+        module = load_metric_module()
+        if hasattr(module, "score_files"):
+            raw = module.score_files(SOLUTION, SUBMISSION)
+            rows_meta: dict[str, int] = {}
+            if isinstance(raw, dict):
+                if "public" not in raw or "private" not in raw:
+                    raise RuntimeError("score_files() dict must include 'public' and 'private' keys")
+                pub = check_number(raw.get("public"), "public")
+                priv = check_number(raw.get("private"), "private")
+                if isinstance(raw.get("rows"), dict):
+                    rows_meta = {str(k): int(v) for k, v in raw["rows"].items() if isinstance(v, (int, float))}
+            elif isinstance(raw, (tuple, list)) and len(raw) == 2:
+                pub = check_number(raw[0], "public")
+                priv = check_number(raw[1], "private")
+            else:
+                raise RuntimeError("score_files() must return {'public': ..., 'private': ...} or (public, private)")
+            result = {
+                "status": "ok",
+                "public": pub,
+                "private": priv,
+                **({"rows": rows_meta} if rows_meta else {}),
+            }
+        else:
+            if SOLUTION.suffix.lower() != ".csv" or SUBMISSION.suffix.lower() != ".csv":
+                raise RuntimeError(
+                    f"Non-CSV files ({SOLUTION.name}, {SUBMISSION.name}) require def score_files(solution, submission) in metric.py"
+                )
+            if pd is None:
+                raise RuntimeError("pandas is required to score CSV files")
+            solution = pd.read_csv(SOLUTION, converters=ids_as_text)
+            if ID_COLUMN not in solution.columns:
+                raise RuntimeError(f"solution.csv has no column {ID_COLUMN!r}")
+            try:
+                submission = pd.read_csv(SUBMISSION, converters=ids_as_text)
+            except Exception as exc:  # noqa: BLE001
+                raise ParticipantVisibleError(
+                    json.dumps({"code": "unparsable", "params": {"reason": f"{type(exc).__name__}: {exc}"[:300]}})
+                ) from exc
+            scorer = module.score
+            aligned = align(solution, submission)
+            parts = plan_split(solution)
+            scores: dict[str, float | None] = {}
+            counts: dict[str, int] = {}
+            for name in ("public", "private"):
+                rows = [index for index, part in enumerate(parts) if part == name]
+                counts[name] = len(rows)
+                if not rows:
+                    scores[name] = None
+                    continue
+                value = scorer(
+                    solution.iloc[rows].drop(columns=[USAGE_COLUMN], errors="ignore").reset_index(drop=True),
+                    aligned.iloc[rows].reset_index(drop=True),
+                )
+                scores[name] = check_number(value, name)
+            result = {
+                "status": "ok",
+                "public": scores.get("public"),
+                "private": scores.get("private"),
+                "rows": counts,
+            }
     except ParticipantVisibleError as exc:
         result = participant_failure(exc)
     except Exception as exc:  # noqa: BLE001
@@ -1551,13 +1618,20 @@ const FILES: ReadonlyArray<readonly [string, string]> = [
   ['export_files.py', EXPORT_FILES],
   ['colloq_metric.py', COLLOQ_METRIC],
   ['colloq_split.py', COLLOQ_SPLIT],
-  ['broker_score.py', String.raw`import json, os, runpy
+  ['broker_score.py', String.raw`import json, os, re, runpy
 from pathlib import Path
+NAME_OK = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$')
 config = json.loads(Path('/config/request.json').read_text(encoding='utf-8'))
-assert set(config) == {'idColumn', 'publicPercent', 'splitSeed'}
+assert set(config) <= {'idColumn', 'publicPercent', 'splitSeed', 'solutionFile', 'submissionFile'}
+assert {'idColumn', 'publicPercent', 'splitSeed'} <= set(config)
 assert config['idColumn'] == 'id'
 assert isinstance(config['publicPercent'], int) and 0 <= config['publicPercent'] <= 100
 assert isinstance(config['splitSeed'], str) and len(config['splitSeed']) <= 256
+for key, env_key, folder in (('solutionFile', 'COMP_SOLUTION', '/secret'), ('submissionFile', 'COMP_SUBMISSION', '/submission')):
+    name = config.get(key)
+    if name is not None:
+        assert isinstance(name, str) and NAME_OK.fullmatch(name) and '..' not in name
+        os.environ[env_key] = f'{folder}/{name}'
 os.environ['COMP_ID_COLUMN'] = config['idColumn']
 os.environ['COMP_PUBLIC_PERCENT'] = str(config['publicPercent'])
 os.environ['COMP_SPLIT_SEED'] = config['splitSeed']

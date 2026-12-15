@@ -81,7 +81,8 @@ export interface CompetitionNeeds { gpu?: boolean; competitionId?: string }
  * a card, and a door that runs only the metric (a rescore, the metric check)
  * or no notebook at all (package preparation, a draft) asks for none.
  */
-export function notebookNeeds(competition: { id?: string; limits: { gpu?: boolean } }): CompetitionNeeds {
+export function notebookNeeds(competition: { id?: string; submissionKind?: 'notebook' | 'file'; limits: { gpu?: boolean } }): CompetitionNeeds {
+  if (competition.submissionKind === 'file') return {}
   return { gpu: competition.limits.gpu === true, ...(competition.id ? { competitionId: competition.id } : {}) }
 }
 

@@ -48,7 +48,12 @@ import { pipeline } from 'node:stream/promises'
 import { dataDir } from '../data-dir.js'
 import { createAnchoredFilesystem, type HeldFile } from '../secure-files.js'
 import { cachedSha256 } from '../dependencies/files.js'
-import { EXECUTED_NOTEBOOK_FILE } from '@shared/competitions'
+import {
+  competitionAnswerFile,
+  EXECUTED_NOTEBOOK_FILE,
+  isFileCompetition,
+  type Competition,
+} from '@shared/competitions'
 
 /** The root of all competition belongings. */
 export const competitionsDir = path.join(dataDir, 'competitions')
@@ -501,8 +506,21 @@ export function putSecretFile(id: string, name: string, body: Uint8Array): numbe
   return body.length
 }
 
-export function putBaseline(id: string, body: Uint8Array): number {
-  const file = path.join(ensureDir(baselineDir(id)), NOTEBOOK_FILE)
+/** Which file name the baseline lives under inside `baseline/`. */
+export function baselineFileName(
+  competition: Pick<Competition, 'submissionKind' | 'answerFile'>,
+): string {
+  return isFileCompetition(competition) ? checkName(competitionAnswerFile(competition)) : NOTEBOOK_FILE
+}
+
+export function clearBaseline(id: string): void {
+  remove(baselineDir(id), true)
+  ensureDir(baselineDir(id))
+}
+
+export function putBaseline(id: string, body: Uint8Array, fileName = NOTEBOOK_FILE): number {
+  clearBaseline(id)
+  const file = path.join(ensureDir(baselineDir(id)), checkName(fileName))
   competitionsFs.writeFileSync(file, Buffer.from(body), { mode: 0o600 })
   return body.length
 }
@@ -527,6 +545,39 @@ export function putSubmissionNotebook(
   const result = ensureDir(resultDir(id, submissionId))
   competitionsFs.writeFileSync(path.join(input, NOTEBOOK_FILE), Buffer.from(body), { mode: 0o600 })
   return { input, result }
+}
+
+/**
+ * Lay a direct answer file out for a file-mode submission.
+ *
+ * Written to `in/<answerFile>` and linked (or copied) into `out/<answerFile>`,
+ * so the scorer, rescore, housekeeping and downloads find the answer in the
+ * exact place a finished notebook run promotes it to, while `in/` keeps an
+ * untouched copy under a safe `NAME_OK` path regardless of what the entrant
+ * called their local file.
+ */
+export function putSubmissionAnswerFile(
+  id: string,
+  submissionId: string,
+  answerFile: string,
+  body: Uint8Array,
+): { input: string; result: string; file: string } {
+  const dir = submissionDir(id, submissionId)
+  if (competitionsFs.existsSync(dir)) {
+    throw new Error(`Competition storage: submission directory already exists (${submissionId})`)
+  }
+  const safe = checkName(answerFile)
+  const input = ensureDir(inputDir(id, submissionId))
+  const result = ensureDir(resultDir(id, submissionId))
+  const inFile = path.join(input, safe)
+  const outFile = path.join(result, safe)
+  competitionsFs.writeFileSync(inFile, Buffer.from(body), { mode: 0o600 })
+  try {
+    inputLinks.link(inFile, outFile)
+  } catch {
+    competitionsFs.writeFileSync(outFile, Buffer.from(body), { mode: 0o600 })
+  }
+  return { input, result, file: outFile }
 }
 
 /**
@@ -613,8 +664,8 @@ export function readSealedFile(id: string, name: string, limit = 512 * 1024 * 10
   return readIfExists(path.join(sealedDir(id), checkName(name)), limit)
 }
 
-export function readBaseline(id: string, limit = 64 * 1024 * 1024): Buffer | null {
-  return readIfExists(path.join(baselineDir(id), NOTEBOOK_FILE), limit)
+export function readBaseline(id: string, limit = 64 * 1024 * 1024, fileName = NOTEBOOK_FILE): Buffer | null {
+  return readIfExists(path.join(baselineDir(id), checkName(fileName)), limit)
 }
 
 /**
@@ -698,6 +749,24 @@ export function holdResultFile(id: string, submissionId: string, name: string): 
 /** And for the submitted notebook — it is the answer too until the run is over. */
 export function holdSubmittedNotebook(id: string, submissionId: string): HeldFile {
   return competitionsFs.openRead(path.join(inputDir(id, submissionId), NOTEBOOK_FILE))
+}
+
+/** Hold the uploaded answer file of a file-mode submission (`in/<answerFile>`, falling back to `out/<answerFile>`). */
+export function holdSubmittedAnswerFile(id: string, submissionId: string, answerFile: string): HeldFile {
+  const safe = checkName(answerFile)
+  try {
+    return competitionsFs.openRead(path.join(inputDir(id, submissionId), safe))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return competitionsFs.openRead(path.join(resultDir(id, submissionId), safe))
+  }
+}
+
+export function answerFileOnDisk(id: string, submissionId: string, answerFile: string): 'sent' | null {
+  const safe = checkName(answerFile)
+  if (regularFileWithin(path.join(inputDir(id, submissionId), safe), Number.MAX_SAFE_INTEGER)) return 'sent'
+  if (regularFileWithin(path.join(resultDir(id, submissionId), safe), Number.MAX_SAFE_INTEGER)) return 'sent'
+  return null
 }
 
 /**

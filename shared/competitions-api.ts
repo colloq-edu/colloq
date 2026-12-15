@@ -30,6 +30,7 @@ import type {
   RunKind,
   ScoringRule,
   Submission,
+  SubmissionKind,
   SubmissionRun,
   SubmissionState,
 } from './competitions.js'
@@ -60,6 +61,10 @@ export interface CompetitionInput {
   boardVisibility?: BoardVisibility
   /** «Поздние посылки» — strictly true or false on the wire. */
   lateSubmissions?: boolean
+  /** What participants upload (`'notebook'` or `'file'`); draft-only before any submissions. */
+  submissionKind?: SubmissionKind
+  /** Canonical answer file name and extension in `'file'` mode (`submission.csv`, `predictions.json`, …). */
+  answerFile?: string
   /** What a participant sees of a run on the hidden test. */
   outputPolicy?: OutputPolicy
   /** «Курс»: one of the caller's courses, or null for none. */

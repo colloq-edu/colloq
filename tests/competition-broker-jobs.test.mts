@@ -902,3 +902,46 @@ test('authenticated HTTP job routes bind URL ID and reject arbitrary templates',
     await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()))
   }
 })
+
+test('trainer_student and trainer_grade broker Pods isolate secret tests from untrusted student code', async () => {
+  const { jobs, calls } = setup()
+  const studentJobId = '1'.repeat(32)
+  const gradeJobId = '2'.repeat(32)
+  const trainerAttId = '3'.repeat(32)
+
+  await jobs.start(studentJobId, {
+    schemaVersion: 1,
+    jobId: studentJobId,
+    kind: 'trainer_student',
+    environment: 'kaggle-base',
+    revision,
+    limits,
+    attemptId: trainerAttId,
+  })
+  const studentPod = calls.find(
+    c => c.method === 'POST' && c.path.endsWith('/pods') && c.body.metadata.name === `colloq-job-${studentJobId}`,
+  )!.body
+  assert.equal(studentPod.spec.initContainers?.length, 1, 'trainer_student runs offline egress-probe')
+  const studentMounts = studentPod.spec.containers[0].volumeMounts.map((m: any) => m.subPath).filter(Boolean)
+  assert.ok(studentMounts.includes('trainers/harness'))
+  assert.ok(studentMounts.includes(`trainers/runs/${trainerAttId}/student-in`))
+  assert.ok(!studentMounts.some((p: string) => p.includes('/secret') || p.startsWith('competitions/')))
+
+  await jobs.start(gradeJobId, {
+    schemaVersion: 1,
+    jobId: gradeJobId,
+    kind: 'trainer_grade',
+    environment: 'kaggle-base',
+    revision,
+    limits,
+    attemptId: trainerAttId,
+  })
+  const gradePod = calls.find(
+    c => c.method === 'POST' && c.path.endsWith('/pods') && c.body.metadata.name === `colloq-job-${gradeJobId}`,
+  )!.body
+  assert.equal(gradePod.spec.initContainers?.length, 1, 'trainer_grade runs offline egress-probe')
+  const gradeMounts = gradePod.spec.containers[0].volumeMounts.map((m: any) => m.subPath).filter(Boolean)
+  assert.ok(gradeMounts.includes('trainers/harness'))
+  assert.ok(gradeMounts.includes(`trainers/runs/${trainerAttId}/secret`))
+  assert.ok(gradeMounts.includes(`trainers/runs/${trainerAttId}/grade-in`))
+})
