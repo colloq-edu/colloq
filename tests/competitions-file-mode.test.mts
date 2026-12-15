@@ -214,6 +214,21 @@ test('score_metric.py executes score_files() and colloq_metric.split_ids() ident
     const errJson = JSON.parse(await readFile(path.join(outDir, 'score.json'), 'utf8'))
     assert.equal(errJson.status, 'metric_error')
     assert.match(errJson.teacherOnly, /require def score_files/)
+
+    // CSV path uses module-level `pd` without UnboundLocalError (both without pandas and when pandas is importable)
+    const csvSol = path.join(work, 'solution.csv')
+    const csvSub = path.join(work, 'submission.csv')
+    await writeFile(csvSol, 'id,target\n1,10\n2,20\n')
+    await writeFile(csvSub, 'id,target\n1,10\n2,22\n')
+    await writeFile(metricPath, 'def score(sol, sub):\n    return 1.0\n')
+    const csvRes = runScorer({ COMP_SOLUTION: csvSol, COMP_SUBMISSION: csvSub })
+    const csvJson = JSON.parse(await readFile(path.join(outDir, 'score.json'), 'utf8'))
+    if (csvRes.status !== 0) {
+      assert.doesNotMatch(String(csvJson.teacherOnly ?? ''), /UnboundLocalError/)
+      assert.match(String(csvJson.teacherOnly ?? ''), /pandas is required/)
+    } else {
+      assert.equal(csvJson.status, 'ok')
+    }
   } finally {
     await rm(work, { recursive: true, force: true })
   }

@@ -1263,7 +1263,7 @@ def main() -> int:
                     f"Non-CSV files ({SOLUTION.name}, {SUBMISSION.name}) require def score_files(solution, submission) in metric.py"
                 )
             if pd is None:
-                import pandas as pd  # noqa: F811
+                raise RuntimeError("pandas is required to score CSV files")
             solution = pd.read_csv(SOLUTION, converters=ids_as_text)
             if ID_COLUMN not in solution.columns:
                 raise RuntimeError(f"solution.csv has no column {ID_COLUMN!r}")

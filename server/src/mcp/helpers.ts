@@ -359,7 +359,7 @@ export function buildCompetitionMetricPreset(
     `        raise ParticipantVisibleError("Submission contains missing predictions or unknown IDs")`,
   ].join('\n')
   const head = (imports: string) =>
-    `${imports}\n\ndef score(solution: pd.DataFrame, submission: pd.DataFrame) -> float:\n${guard}\n`
+    `from colloq_metric import ParticipantVisibleError\n${imports}\n\ndef score(solution: pd.DataFrame, submission: pd.DataFrame) -> float:\n${guard}\n`
   const truth = `merged[${pyQuote(target)}]`
   const guess = `merged[${pyQuote(`${target}_pred`)}]`
 
