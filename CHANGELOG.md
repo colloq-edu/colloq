@@ -13,6 +13,13 @@ tags the release. Do not edit it by hand in feature pull requests; see
 [RELEASING.md](RELEASING.md) for the release flow. The 0.1.0 section below was
 written by hand before that.
 
+## [0.34.0](https://github.com/colloq-edu/colloq/compare/v0.33.0...v0.34.0) (2026-12-15)
+
+
+### Features
+
+* trainers, file-submission competitions, and teacher MCP server ([#81](https://github.com/colloq-edu/colloq/issues/81)) ([ad50860](https://github.com/colloq-edu/colloq/commit/ad5086003a9fb7d7e09780883a96b618d6ed7164))
+
 ## [0.33.0](https://github.com/colloq-edu/colloq/compare/v0.32.1...v0.33.0) (2026-12-08)
 
 
