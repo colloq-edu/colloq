@@ -716,7 +716,7 @@
     {@const phase = trainerPhase(viewData.trainer, now)}
     <!-- Trainer Header (T1, T2, T3) -->
     <header class="border-b border-line bg-canvas px-4 pt-5 sm:px-10">
-      <div class="mx-auto flex trainer-width flex-col gap-4">
+      <div class="flex flex-col gap-4">
         <div class="flex flex-wrap items-start justify-between gap-6">
           <div class="flex min-w-0 flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-2.5">
@@ -854,7 +854,7 @@
     <!-- One-time newcomer key banner shown ONLY immediately after minting a fresh participant key on join -->
     {#if justIssuedKey}
       <div class="border-b border-accent bg-[#DDF3FB] px-4 py-2.5 sm:px-10">
-        <div class="mx-auto flex trainer-width flex-wrap items-center justify-between gap-3 text-2xs text-ink">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-2xs text-ink">
           <span>
             {tr('trainers.keyBanner.text')}
             <strong class="ml-1 font-mono text-primary">{justIssuedKey}</strong>
@@ -871,7 +871,7 @@
     {/if}
 
     {#if route.view === 'leaderboard'}
-      <main class="mx-auto w-full trainer-width px-4 py-6 sm:px-10">
+      <main class="w-full px-4 py-6 sm:px-10">
         {#if board}
           <TrainerLeaderboard {board} onselectitem={selectItemIndex} />
         {:else}
@@ -885,7 +885,7 @@
       {#if !viewData.mine?.joined && viewData.accepting !== 'draft'}
         <div class="border-b border-line bg-surface px-4 py-4 sm:px-10">
           <form
-            class="mx-auto flex trainer-width flex-wrap items-center justify-between gap-4"
+            class="flex flex-wrap items-center justify-between gap-4"
             onsubmit={handleJoin}
           >
             <div class="flex flex-col gap-0.5">
@@ -967,11 +967,11 @@
           {/each}
         </div>
 
-        <div class="mx-auto flex w-full trainer-width flex-1 items-stretch">
+        <div class="flex w-full flex-1 items-stretch">
           <!-- Left Chapter & Task Rail (Desktop T1 / T2) -->
           <aside class="sticky top-0 hidden max-h-dvh task-list self-start shrink-0 flex-col border-r border-line bg-surface lg:flex">
             {#if viewData.mine?.joined && (reviewItems.length > 0 || railFilter === 'review')}
-              <div class="flex border-b border-line bg-canvas p-1.5 text-micro font-bold">
+              <div class="filters flex border-b border-line bg-canvas p-1.5 text-micro font-bold">
                 <button
                   type="button"
                   class="flex-1 py-1.5 text-center {railFilter === 'all'
@@ -1529,11 +1529,11 @@
                   {#each chapterMastery as ch (ch.id)}
                     <button
                       type="button"
-                      class="flex flex-col gap-1 text-left hover:opacity-85"
+                      class="topic flex flex-col gap-1 text-left hover:opacity-85"
                       onclick={() => selectItemIndex(ch.firstPosition)}
                     >
                       <div class="flex items-center justify-between gap-2 text-micro">
-                        <span class="truncate font-bold text-ink">{ch.title}</span>
+                        <span class="font-bold text-ink">{ch.title}</span>
                         <span class="shrink-0 font-mono text-muted">
                           {ch.solved}/{ch.total}
                         </span>
@@ -1545,7 +1545,7 @@
                         ></div>
                       </div>
                       {#if ch.avgSec !== null || ch.firstTryPct !== null}
-                        <div class="flex items-center justify-between font-mono text-micro text-muted">
+                        <div class="speed flex items-center justify-between font-mono text-micro text-muted">
                           <span>
                             {ch.firstTryPct !== null
                               ? tr('trainers.fluency.firstTryPct', { pct: ch.firstTryPct })
@@ -1642,9 +1642,21 @@
 
 <style>
   .trainer-screen > *, .metric > span:last-child { flex-shrink: 0; }
-  .trainer-width { max-width: 1440px; }
-  .task-list { width: 272px; }
-  .progress-panel { width: 288px; }
+  .task-list { width: clamp(17rem, 20vw, 26rem); }
+  .progress-panel { width: clamp(19rem, 21vw, 27rem); }
+  .filters { gap: 0.375rem; }
+  .filters button { flex: 1 0 auto; padding-inline: 0.25rem; overflow-wrap: normal; }
+  .topic { width: 100%; }
+  .topic > div { width: 100%; align-items: baseline; }
+  .speed { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+  .speed span { white-space: nowrap; }
+  .metric > span:last-child { white-space: nowrap; }
+  @media (max-width: 639px) {
+    .trainer-screen > header { padding-top: 1rem; }
+    .trainer-screen > header > div > div { gap: 0.75rem; }
+    nav > div { width: 100%; justify-content: space-between; }
+    nav > div:last-child > button { flex: 1; min-height: 2.5rem; }
+  }
   .answer-field { max-width: 460px; }
   @media (min-width: 640px) {
     .trainer-title { font-size: 26px; line-height: 2rem; }

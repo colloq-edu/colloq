@@ -46,12 +46,10 @@
             maxPoints += it.points
           }
         })
-        const shortLabel = ch.title.length > 16 ? `${ch.title.slice(0, 15)}…` : ch.title
         return {
           id: ch.id,
           ordinal: idx + 1,
           title: ch.title,
-          shortLabel,
           indices,
           maxPoints,
         }
@@ -102,18 +100,19 @@
   }
 </script>
 
-<div class="flex flex-col {projector ? 'px-8 py-6' : ''}">
+<div class="standings flex flex-col {projector ? 'px-8 py-6' : ''}">
   {#if board.rows.length === 0}
     <div class="border border-line bg-surface px-6 py-10 text-center text-ui text-muted">
       {tr('trainers.board.empty')}
     </div>
   {:else}
     {#if hasChaptersMode && !projector}
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-3 border border-line bg-surface px-3.5 py-2">
+      <div class="view-options">
         <span class="text-micro font-black uppercase tracking-caps text-muted">
           {tr('trainers.board.viewLabel')}
         </span>
         <select
+          aria-label={tr('trainers.board.viewLabel')}
           class="min-h-11 max-w-full border border-line bg-canvas px-2.5 text-2xs font-bold text-ink focus:border-primary focus:outline-none"
           value={activeMode}
           onchange={(e) => (columnMode = (e.currentTarget as HTMLSelectElement).value)}
@@ -133,29 +132,35 @@
       </div>
     {/if}
 
-    <div class="overflow-x-auto border border-line bg-canvas">
-      <table class="w-full border-collapse text-left">
+    <!-- The scrolling region needs keyboard focus even when the projector has no buttons. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="board-scroll border border-line bg-canvas" role="region" aria-label={tr('trainers.nav.leaderboard')} tabindex="0">
+      <table class="w-full text-left">
         <thead>
-          <tr class="border-b border-ink bg-surface text-micro font-black uppercase tracking-caps text-muted">
-            <th class="w-16 px-4 py-3">{tr('trainers.board.place')}</th>
-            <th class="min-w-[200px] px-4 py-3">{tr('trainers.board.participant')}</th>
-            <th class="w-24 px-3 py-3 text-right">{tr('trainers.board.solved')}</th>
-            <th class="w-24 px-3 py-3 text-right">{tr('trainers.board.time')}</th>
-            <th class="w-28 px-3 py-3 text-right">{tr('trainers.board.attempts')}</th>
+          <tr class="bg-surface text-micro font-black uppercase tracking-caps text-muted">
+            <th class="rank">{tr('trainers.board.place')}</th>
+            <th class="participant">{tr('trainers.board.participant')}</th>
+            <th class="points text-right">
+              {tr('trainers.board.points')}
+              <div class="font-mono text-micro font-normal text-muted">/{board.maxPoints}</div>
+            </th>
+            <th class="stat text-right">{tr('trainers.board.solved')}</th>
+            <th class="stat text-right">{tr('trainers.board.time')}</th>
+            <th class="stat text-right">{tr('trainers.board.attempts')}</th>
             {#if activeMode === 'chapters'}
               {#each chapterColumns as ch (ch.id)}
-                <th class="min-w-[96px] px-2 py-2 text-center" title={ch.title}>
+                <th class="chapter text-center" title={ch.title}>
                   {#if !projector}
                     <button
                       type="button"
-                      class="truncate font-mono text-2xs font-bold text-primary hover:underline"
+                      class="chapter-name text-primary hover:underline"
                       onclick={() => (columnMode = ch.id)}
                     >
-                      {ch.shortLabel}
+                      {ch.title}
                     </button>
                   {:else}
-                    <div class="truncate font-mono text-2xs font-bold text-ink">
-                      {ch.shortLabel}
+                    <div class="chapter-name text-ink">
+                      {ch.title}
                     </div>
                   {/if}
                   <div class="font-mono text-micro font-normal text-muted">/{ch.maxPoints}</div>
@@ -163,7 +168,7 @@
               {/each}
             {:else}
               {#each visibleItems as { item, idx } (item.itemId)}
-                <th class="w-14 px-1.5 py-2 text-center">
+                <th class="exercise text-center">
                   {#if onselectitem && !projector}
                     <button
                       type="button"
@@ -179,16 +184,15 @@
                 </th>
               {/each}
             {/if}
-            <th class="w-28 px-4 py-3 text-right">{tr('trainers.board.points')}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-line">
+        <tbody>
           {#each board.rows as row (row.entrantId)}
-            <tr class={row.isMe ? 'bg-[#DDF3FB]/45' : 'hover:bg-surface/60'}>
-              <td class="px-4 py-3 font-mono text-title font-bold text-ink">{row.place}</td>
-              <td class="px-4 py-3">
+            <tr class:mine={row.isMe}>
+              <td class="rank font-mono text-title font-bold text-ink">{row.place}</td>
+              <td class="participant">
                 <div class="flex items-center gap-2">
-                  <span class="text-ui font-bold text-ink">{row.name}</span>
+                  <span class="name text-ui font-bold text-ink" title={row.name}>{row.name}</span>
                   {#if row.isMe}
                     <span class="bg-primary px-1.5 py-0.5 text-micro font-black uppercase tracking-caps text-white">
                       {tr('trainers.board.you')}
@@ -196,13 +200,16 @@
                   {/if}
                 </div>
               </td>
-              <td class="px-3 py-3 text-right font-mono text-ui text-ink">
+              <td class="points text-right font-mono font-bold text-ink">
+                {row.totalPoints}
+              </td>
+              <td class="text-right font-mono text-ui text-ink">
                 {row.solvedCount}/{board.items.length}
               </td>
-              <td class="px-3 py-3 text-right font-mono text-ui text-muted">
+              <td class="text-right font-mono text-ui text-muted">
                 {formatElapsed(row.effectiveTimeMs)}
               </td>
-              <td class="whitespace-nowrap px-3 py-3 text-right font-mono text-2xs text-muted">
+              <td class="text-right font-mono text-2xs text-muted">
                 {tr('trainers.board.errRunsCell', {
                   err: row.wrongSubmits,
                   runs: row.runsUsed,
@@ -218,7 +225,8 @@
                         •••
                       </div>
                     {:else if sum.earned > 0 || sum.solved > 0}
-                      <div class="mx-auto flex min-h-12 min-w-[72px] flex-col items-center justify-center bg-positive/10 px-2">
+                      <div class="progress mx-auto flex min-h-12 min-w-[72px] flex-col items-center justify-center bg-positive/10 px-2"
+                        style:--solved={100 * sum.solved / ch.indices.length + '%'}>
                         <span class="font-mono text-2xs font-bold text-positive">{sum.earned}</span>
                         <span class="font-mono text-micro leading-none text-muted">
                           {sum.solved}/{ch.indices.length}
@@ -264,11 +272,6 @@
                   </td>
                 {/each}
               {/if}
-
-              <td class="whitespace-nowrap px-4 py-3 text-right font-mono text-title font-bold text-ink">
-                {row.totalPoints}
-                <span class="text-micro font-normal text-muted">/ {board.maxPoints}</span>
-              </td>
             </tr>
           {/each}
         </tbody>
@@ -279,3 +282,93 @@
     </p>
   {/if}
 </div>
+
+<style>
+  .standings { min-width: 0; overflow-wrap: normal; }
+  .view-options {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .view-options select { min-width: 0; max-width: min(100%, 30rem); padding-block: 0.5rem; }
+  .board-scroll {
+    overflow: auto;
+    max-height: 85dvh;
+    isolation: isolate;
+    overscroll-behavior-x: contain;
+  }
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: rgb(var(--surface));
+    border-bottom: 1px solid rgb(var(--line));
+  }
+  th, td { padding: 0.5rem 0.75rem; }
+  td { background: rgb(var(--canvas)); }
+  tbody tr + tr td { border-top: 1px solid rgb(var(--line)); }
+  tbody tr:hover td { background: rgb(var(--surface)); }
+  tbody tr.mine td { background: rgb(var(--raised)); }
+  .mine .participant { box-shadow: inset 3px 0 rgb(var(--primary)); }
+  .rank, .stat, .points { width: 1%; }
+  .rank { text-align: center; }
+  td.points { font-size: 1.125rem; color: rgb(var(--primary)); }
+  .progress { position: relative; }
+  .progress::after {
+    content: '';
+    position: absolute;
+    inset: auto auto 0 0;
+    height: 3px;
+    width: var(--solved);
+    background: rgb(var(--positive));
+  }
+  .participant {
+    width: 1%;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: 1px 0 rgb(var(--line));
+  }
+  th.participant { z-index: 3; }
+  .participant > div { width: clamp(11rem, 14vw, 20rem); }
+  .name {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .chapter {
+    min-width: 7rem;
+    max-width: 0;
+    padding-inline: 0.375rem;
+  }
+  .chapter-name {
+    display: -webkit-box;
+    width: 100%;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 0.9375rem; font-weight: 700; line-height: 1.25rem;
+  }
+  .exercise { min-width: 3.5rem; }
+  .exercise, td.text-center { padding-inline: 0.25rem; }
+  @media (max-width: 767px) {
+    .view-options { flex-direction: column; align-items: stretch; gap: 0.375rem; }
+    th, td { padding-inline: 0.5rem; }
+    .participant > div { width: min(30vw, 10rem); flex-direction: column; align-items: start; gap: 0.125rem; }
+    td.points { font-size: 1rem; }
+  }
+</style>
