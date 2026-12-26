@@ -153,24 +153,27 @@
   }
 </script>
 
-<main class="mx-auto flex min-h-full w-full max-w-[520px] flex-col bg-canvas pb-10">
-  <div class="px-6 pt-5">
+<main class="reading-ui mx-auto flex min-h-full w-full max-w-[600px] flex-col bg-canvas pb-10 [overflow-wrap:anywhere] lg:grid lg:max-w-[1120px] lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-center lg:px-10 lg:pb-20">
+  <div class="px-6 pt-5 lg:col-span-2 lg:mx-6 lg:border-b lg:border-line lg:px-0 lg:py-8">
     <Wordmark tone="onLight" />
   </div>
 
-  <header class="flex flex-col gap-2 px-6 pb-8 pt-[72px]">
+  <header class="flex flex-col gap-2 px-6 pb-8 pt-12 lg:gap-6 lg:py-12">
     <p class="text-[13px] font-black uppercase leading-4 tracking-section text-muted">{tr('quiz.join.kicker')}</p>
-    <h1 class="text-[56px] font-black leading-[56px] tracking-[-0.04em] text-ink">{tr('quiz.title')}</h1>
+    <h1 class="text-[56px] font-black leading-[56px] tracking-[-0.04em] text-ink lg:text-[96px] lg:leading-none">{tr('quiz.title')}</h1>
+    <p class="hidden max-w-[34ch] text-[20px] leading-8 text-muted lg:block">
+      {tr(fromQr ? 'quiz.join.fromQr' : 'quiz.join.guide')}
+    </p>
   </header>
 
-  <form class="flex flex-col" onsubmit={submit} novalidate>
+  <form class="flex min-w-0 flex-col lg:border-l lg:border-line lg:py-6 lg:pl-10" onsubmit={submit} novalidate>
     <div class="flex flex-col gap-[10px] px-6 pb-7">
-      <span id="quiz-pin-label" class="text-[12px] font-black uppercase leading-[14px] tracking-label text-muted">
+      <span id="quiz-pin-label" class="text-sm font-bold uppercase leading-5 tracking-label text-muted">
         {tr('quiz.join.pin')}
       </span>
       <div class="relative flex gap-[18px]">
         {#each [0, 1] as group (group)}
-          <div class="flex max-w-[162px] flex-1 gap-[6px]" aria-hidden="true">
+          <div class="flex min-w-0 flex-1 gap-[6px]" aria-hidden="true">
             {#each [0, 1, 2] as cell (cell)}
               {@const at = group * 3 + cell}
               <span
@@ -216,7 +219,7 @@
     </div>
 
     <div class="flex flex-col gap-[10px] px-6 pb-7">
-      <label for="quiz-name" class="text-[12px] font-black uppercase leading-[14px] tracking-label text-muted">
+      <label for="quiz-name" class="text-sm font-bold uppercase leading-5 tracking-label text-muted">
         {tr('quiz.join.name')}
       </label>
       <input
@@ -260,7 +263,7 @@
         {joining ? tr('quiz.join.joining') : tr('quiz.join.submit')}
       </button>
       {#if fromQr}
-        <p class="flex items-center justify-center gap-2 text-[14px] leading-4 text-muted">
+        <p class="flex items-center justify-center gap-2 text-[14px] leading-4 text-muted lg:hidden">
           <svg class="size-[14px] shrink-0" viewBox="0 0 14 14" aria-hidden="true">
             <g fill="none" stroke="currentColor" stroke-width="1.3">
               <rect x="1" y="1" width="4.5" height="4.5" /><rect x="8.5" y="1" width="4.5" height="4.5" />

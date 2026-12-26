@@ -189,7 +189,7 @@
     {/if}
 
     <!-- The tiles: one pixel of the rule between them, from the grid's own gaps. -->
-    <div class="mt-6 grid grid-cols-4 gap-px border border-line bg-line max-[900px]:grid-cols-2">
+    <div class="mt-6 grid grid-cols-4 gap-px border border-line bg-line max-[1100px]:grid-cols-2 max-[520px]:grid-cols-1">
       {@render tile(
         tr('admin.quizzes.results.players'),
         formatNumber(results.players.length),

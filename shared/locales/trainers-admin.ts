@@ -14,7 +14,7 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.search': { ru: 'Поиск…', en: 'Search…' },
   'admin.trainers.importIpynb': { ru: 'Импорт .ipynb', en: 'Import .ipynb' },
   'admin.trainers.create': { ru: '+ СОЗДАТЬ', en: '+ CREATE' },
-  'admin.trainers.deployPack': { ru: 'развернуть →', en: 'deploy →' },
+  'admin.trainers.deployPack': { ru: 'Создать →', en: 'deploy →' },
   'admin.trainers.runnerStrip': { ru: 'ПРОВЕРКА КОДА', en: 'CODE RUNNER' },
   'admin.trainers.runnerStats': {
     ru: 'выполняет {running} · {queued} ждут',
@@ -34,11 +34,11 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.col.window': { ru: 'СРОК · ТАЙМЕР', en: 'WINDOW · TIMER' },
   'admin.trainers.col.items': { ru: 'ЗАДАНИЯ', en: 'ITEMS' },
   'admin.trainers.col.entrants': { ru: 'УЧАСТНИКИ', en: 'ENTRANTS' },
-  'admin.trainers.col.median': { ru: 'СРЕДНИЙ БАЛЛ', en: 'MEDIAN SCORE' },
+  'admin.trainers.col.median': { ru: 'МЕДИАНА БАЛЛОВ', en: 'MEDIAN SCORE' },
   'admin.trainers.col.gradebook': { ru: 'ВЕДОМОСТЬ', en: 'GRADEBOOK' },
 
   'admin.trainers.row.unchecked': { ru: 'не проверено: {list}', en: 'unchecked: {list}' },
-  'admin.trainers.row.wrongPenalty': { ru: '−{pct}% ош.', en: '−{pct}% err' },
+  'admin.trainers.row.wrongPenalty': { ru: '−{pct}% за ошибку', en: '−{pct}% err' },
   'admin.trainers.row.personalTimer': { ru: 'личный {min} мин', en: 'personal {min} min' },
   'admin.trainers.row.noTimer': { ru: 'без таймера', en: 'untimed' },
   'admin.trainers.row.liveCounts': {
@@ -48,7 +48,7 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.row.closedDraft': { ru: 'доступ закрыт', en: 'access closed' },
   'admin.trainers.row.openIntake': { ru: 'приём открыт', en: 'open for submissions' },
   'admin.trainers.row.itemMix': {
-    ru: '{questions} вопр. · {code} код',
+    ru: 'Вопросы: {questions} · Код: {code}',
     en: '{questions} q · {code} code',
   },
   'admin.trainers.row.pointsOf': { ru: '{pts} из {max}', en: '{pts} of {max}' },
@@ -97,7 +97,7 @@ export const trainerAdminMessages: MessageCatalog = {
     ru: 'УСЛОВИЕ (MARKDOWN + ФОРМУЛЫ KATEX)',
     en: 'PROMPT (MARKDOWN + KATEX)',
   },
-  'admin.trainers.builder.astRules': { ru: 'ПРАВИЛА AST:', en: 'AST RULES:' },
+  'admin.trainers.builder.astRules': { ru: 'Ограничения на код', en: 'AST RULES:' },
   'admin.trainers.builder.noLoops': { ru: 'Без for / while', en: 'No for / while' },
   'admin.trainers.builder.noComp': { ru: 'Без comprehension', en: 'No comprehensions' },
   'admin.trainers.builder.fnName': { ru: 'Функция:', en: 'Function:' },
@@ -113,7 +113,7 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.builder.addExample': { ru: '+ пример', en: '+ example' },
   'admin.trainers.builder.remove': { ru: 'удалить', en: 'delete' },
   'admin.trainers.builder.setupFixture': {
-    ru: 'ВХОДНАЯ ФИКСТУРА · setup_code (ВИДНА УЧАСТНИКУ)',
+    ru: 'Исходные данные (видны участнику)',
     en: 'INPUT FIXTURE · setup_code (SHOWN TO PARTICIPANT)',
   },
   'admin.trainers.builder.starterExpr': {
@@ -125,15 +125,15 @@ export const trainerAdminMessages: MessageCatalog = {
     en: 'REFERENCE EXPRESSION · reference_expr',
   },
   'admin.trainers.builder.hiddenFixturesLabel': {
-    ru: 'ДОП. СКРЫТЫЕ ФИКСТУРЫ (ЧЕРЕЗ # ---)',
+    ru: 'Скрытые наборы данных (разделитель # ---)',
     en: 'HIDDEN FIXTURES (SEPARATED BY # ---)',
   },
   'admin.trainers.builder.hiddenAndRef': {
-    ru: 'СКРЫТЫЕ UNIT-ПРОВЕРКИ И ЭТАЛОН ПРЕПОДАВАТЕЛЯ',
+    ru: 'Эталон и скрытые проверки',
     en: 'HIDDEN UNIT CHECKS & TEACHER REFERENCE',
   },
   'admin.trainers.builder.rootOnlyNote': {
-    ru: 'не видны участникам · изолированы в Zygote-процессе',
+    ru: 'Участники не видят этот код',
     en: 'hidden from participants · isolated in Zygote host process',
   },
   'admin.trainers.builder.refFileLabel': {
@@ -148,7 +148,7 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.builder.refFailed': { ru: 'ЭТАЛОН НЕ ПРОШЁЛ', en: 'REFERENCE FAILED' },
   'admin.trainers.builder.refUnchecked': { ru: 'ЭТАЛОН НЕ ПРОВЕРЕН', en: 'REFERENCE UNCHECKED' },
   'admin.trainers.builder.refStats': {
-    ru: '{passed} из {total} проверок · AST чист',
+    ru: '{passed} из {total} проверок · ограничения соблюдены',
     en: '{passed} of {total} checks · AST clean',
   },
   'admin.trainers.builder.orderStepsLabel': {
@@ -158,7 +158,7 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.builder.optionsLabel': { ru: 'ВАРИАНТЫ ОТВЕТА', en: 'ANSWER OPTIONS' },
   'admin.trainers.builder.addOption': { ru: '+ добавить вариант', en: '+ add option' },
   'admin.trainers.builder.partialCredit': {
-    ru: 'Начислять частичные баллы за частично верный ответ',
+    ru: 'Учитывать частично верные ответы',
     en: 'Award partial credit for partially correct answers',
   },
   'admin.trainers.builder.correctNumber': { ru: 'ВЕРНОЕ ЧИСЛО', en: 'CORRECT NUMBER' },
@@ -168,7 +168,7 @@ export const trainerAdminMessages: MessageCatalog = {
     en: 'ACCEPTED ANSWERS SEPARATED BY “|”',
   },
   'admin.trainers.builder.hintLabel': {
-    ru: 'ПОДСКАЗКА (ПЛАТНАЯ / ОПЦИОНАЛЬНО)',
+    ru: 'Подсказка (необязательно)',
     en: 'HINT (PAID / OPTIONAL)',
   },
   'admin.trainers.builder.explanationLabel': {
@@ -190,7 +190,7 @@ export const trainerAdminMessages: MessageCatalog = {
   'admin.trainers.settings.envLabel': { ru: 'ОКРУЖЕНИЕ PYTHON', en: 'PYTHON ENVIRONMENT' },
   'admin.trainers.settings.itemPoints': { ru: 'БАЛЛЫ ЗА #{ord}', en: 'POINTS FOR #{ord}' },
   'admin.trainers.settings.scoringHeader': {
-    ru: 'ФОРМУЛА ОЧКОВ И ТАЙМЕРА',
+    ru: 'Баллы и таймер',
     en: 'SCORING & TIMER RULES',
   },
   'admin.trainers.settings.wrongPenalty': {
@@ -202,7 +202,7 @@ export const trainerAdminMessages: MessageCatalog = {
     en: 'Attempt limit (blank = auto)',
   },
   'admin.trainers.settings.freeRuns': {
-    ru: 'Бесплатных «Запустить»',
+    ru: 'Бесплатные запуски',
     en: 'Free preliminary runs',
   },
   'admin.trainers.settings.extraRunPenalty': {

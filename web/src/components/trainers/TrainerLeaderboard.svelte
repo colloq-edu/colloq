@@ -114,7 +114,7 @@
           {tr('trainers.board.viewLabel')}
         </span>
         <select
-          class="h-9 border border-line bg-canvas px-2.5 text-2xs font-bold text-ink focus:border-primary focus:outline-none"
+          class="min-h-11 max-w-full border border-line bg-canvas px-2.5 text-2xs font-bold text-ink focus:border-primary focus:outline-none"
           value={activeMode}
           onchange={(e) => (columnMode = (e.currentTarget as HTMLSelectElement).value)}
         >
@@ -214,18 +214,18 @@
                   {@const sum = summarizeChapterForRow(row, ch.indices)}
                   <td class="px-1.5 py-2 text-center">
                     {#if sum.pending}
-                      <div class="mx-auto flex h-9 min-w-[72px] items-center justify-center border border-accent bg-[#DDF3FB] px-2 font-mono text-2xs font-bold text-accent-text">
+                      <div class="mx-auto flex min-h-12 min-w-[72px] items-center justify-center border border-accent bg-[#DDF3FB] px-2 font-mono text-2xs font-bold text-accent-text">
                         •••
                       </div>
                     {:else if sum.earned > 0 || sum.solved > 0}
-                      <div class="mx-auto flex h-9 min-w-[72px] flex-col items-center justify-center bg-positive/10 px-2">
+                      <div class="mx-auto flex min-h-12 min-w-[72px] flex-col items-center justify-center bg-positive/10 px-2">
                         <span class="font-mono text-2xs font-bold text-positive">{sum.earned}</span>
                         <span class="font-mono text-micro leading-none text-muted">
                           {sum.solved}/{ch.indices.length}
                         </span>
                       </div>
                     {:else}
-                      <div class="mx-auto flex h-9 min-w-[72px] items-center justify-center font-mono text-2xs text-muted/40">
+                      <div class="mx-auto flex min-h-12 min-w-[72px] items-center justify-center font-mono text-2xs text-muted">
                         —
                       </div>
                     {/if}
@@ -236,11 +236,11 @@
                   {@const cell = row.cells[idx]}
                   <td class="px-1 py-2 text-center">
                     {#if cell?.pending}
-                      <div class="mx-auto flex h-9 w-12 items-center justify-center border border-accent bg-[#DDF3FB] font-mono text-2xs font-bold text-accent-text">
+                      <div class="mx-auto flex min-h-12 w-12 items-center justify-center border border-accent bg-[#DDF3FB] font-mono text-2xs font-bold text-accent-text">
                         •••
                       </div>
                     {:else if cell && (cell.solved || cell.earnedPoints > 0)}
-                      <div class="mx-auto flex h-9 w-12 flex-col items-center justify-center bg-positive/10">
+                      <div class="mx-auto flex min-h-12 w-12 flex-col items-center justify-center bg-positive/10">
                         <span class="font-mono text-2xs font-bold text-positive">{cell.earnedPoints}</span>
                         {#if cell.wrongSubmits > 0 || cell.extraRunsUsed > 0 || cell.hintOpened}
                           <span class="font-mono text-micro leading-none text-muted">
@@ -253,11 +253,11 @@
                         {/if}
                       </div>
                     {:else if cell && cell.wrongSubmits > 0}
-                      <div class="mx-auto flex h-9 w-12 items-center justify-center bg-danger/10 font-mono text-2xs font-bold text-danger">
+                      <div class="mx-auto flex min-h-12 w-12 items-center justify-center bg-danger/10 font-mono text-2xs font-bold text-danger">
                         −{cell.wrongSubmits}
                       </div>
                     {:else}
-                      <div class="mx-auto flex h-9 w-12 items-center justify-center font-mono text-2xs text-muted/40">
+                      <div class="mx-auto flex min-h-12 w-12 items-center justify-center font-mono text-2xs text-muted">
                         —
                       </div>
                     {/if}

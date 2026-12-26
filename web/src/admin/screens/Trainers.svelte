@@ -703,7 +703,8 @@
     )
   })
 
-  const liveGroup = $derived(filteredRows.filter((r) => r.phase === 'open' || r.phase === 'soon'))
+  const liveGroup = $derived(filteredRows.filter((r) => r.phase === 'open'))
+  const soonGroup = $derived(filteredRows.filter((r) => r.phase === 'soon'))
   const draftGroup = $derived(filteredRows.filter((r) => r.phase === 'draft'))
   const overGroup = $derived(filteredRows.filter((r) => r.phase === 'over'))
 
@@ -827,7 +828,7 @@
         {row.trainer.title}
       </button>
       <div class="flex flex-wrap items-baseline gap-2">
-        <span class="shrink-0 whitespace-nowrap font-mono text-2xs text-ink">/t/{row.trainer.slug}</span>
+        <span class="[overflow-wrap:anywhere] font-mono text-2xs text-ink">/t/{row.trainer.slug}</span>
         <span class="admin-meta truncate">
           {row.trainer.environment}
           {row.course ? ` · ${row.course.name}` : ''}
@@ -874,14 +875,15 @@
         {:else if row.trainer.upsolving && row.phase === 'over'}
           {tr('trainers.upsolving')}
         {:else}
-          {row.phase === 'draft'
+          {row.phase !== 'open'
             ? tr('admin.trainers.row.closedDraft')
             : tr('admin.trainers.row.openIntake')}
         {/if}
       </span>
     </div>
 
-    <div class="flex w-24 shrink-0 flex-col items-end gap-0.5">
+    <div class="flex w-28 shrink-0 flex-col items-end gap-0.5">
+      <span class="compact-label admin-meta">{tr('admin.trainers.col.items')}</span>
       <span class="admin-num">{row.items}</span>
       <span class="admin-meta">
         {tr('admin.trainers.row.itemMix', {
@@ -891,11 +893,13 @@
       </span>
     </div>
 
-    <div class="w-20 shrink-0 text-right">
+    <div class="flex w-28 shrink-0 flex-col text-right">
+      <span class="compact-label admin-meta">{tr('admin.trainers.col.entrants')}</span>
       <span class="admin-num">{row.entrants > 0 ? row.entrants : '—'}</span>
     </div>
 
     <div class="flex w-28 shrink-0 flex-col items-end gap-0.5">
+      <span class="compact-label admin-meta">{tr('admin.trainers.col.median')}</span>
       {#if row.medianPoints !== null}
         <span class="admin-num font-bold">
           {tr('admin.trainers.row.pointsOf', { pts: row.medianPoints, max: row.maxPoints })}
@@ -1026,13 +1030,13 @@
           />
         </div>
       {:else}
-        <div class="mt-5 flex flex-col">
-          <div class="admin-list-head hidden items-center gap-4 lg:flex">
+        <div class="trainer-list mt-5 flex flex-col">
+          <div class="admin-list-head admin-label">
             <div class="flex-1">{tr('admin.trainers.col.name')}</div>
             <div class="w-36">{tr('admin.trainers.col.mode')}</div>
             <div class="w-40">{tr('admin.trainers.col.window')}</div>
-            <div class="w-24 text-right">{tr('admin.trainers.col.items')}</div>
-            <div class="w-20 text-right">{tr('admin.trainers.col.entrants')}</div>
+            <div class="w-28 text-right">{tr('admin.trainers.col.items')}</div>
+            <div class="w-28 text-right">{tr('admin.trainers.col.entrants')}</div>
             <div class="w-28 text-right">{tr('admin.trainers.col.median')}</div>
             <div class="w-32 text-right">{tr('admin.trainers.col.gradebook')}</div>
           </div>
@@ -1043,6 +1047,16 @@
               <span class="font-mono text-2xs text-muted">{liveGroup.length}</span>
             </div>
             {#each liveGroup as row (row.trainer.id)}
+              {@render trainerListRow(row)}
+            {/each}
+          {/if}
+
+          {#if soonGroup.length > 0}
+            <div class="admin-section mt-5 flex items-center gap-2 border-b border-ink pb-2">
+              <span class="admin-section-title">{tr('admin.trainers.group.soon')}</span>
+              <span class="font-mono text-2xs text-muted">{soonGroup.length}</span>
+            </div>
+            {#each soonGroup as row (row.trainer.id)}
               {@render trainerListRow(row)}
             {/each}
           {/if}
@@ -1117,7 +1131,7 @@
         href="/t/{d.trainer.slug}"
         target="_blank"
         rel="noreferrer"
-        class="admin-link font-mono text-2xs"
+        class="admin-link font-mono text-2xs [overflow-wrap:anywhere]"
       >
         /t/{d.trainer.slug} ↗
       </a>
@@ -1466,18 +1480,18 @@
                       {@const sum = summarizeGbChapter(r, ch.indices)}
                       <td class="px-1.5 py-2 text-center">
                         {#if sum.pending}
-                          <div class="mx-auto flex h-8 min-w-[64px] items-center justify-center border border-accent bg-[#DDF3FB] px-1.5 font-mono text-2xs font-bold text-accent-text">
+                          <div class="mx-auto flex min-h-12 min-w-[64px] items-center justify-center border border-accent bg-[#DDF3FB] px-1.5 font-mono text-2xs font-bold text-accent-text">
                             •••
                           </div>
                         {:else if sum.earned > 0 || sum.solved > 0}
-                          <div class="mx-auto flex h-8 min-w-[64px] flex-col items-center justify-center bg-positive/10 px-1.5">
+                          <div class="mx-auto flex min-h-12 min-w-[64px] flex-col items-center justify-center bg-positive/10 px-1.5">
                             <span class="font-mono text-2xs font-bold text-positive">{sum.earned}</span>
                             <span class="font-mono text-micro leading-none text-muted">
                               {sum.solved}/{ch.indices.length}
                             </span>
                           </div>
                         {:else}
-                          <div class="mx-auto flex h-8 min-w-[64px] items-center justify-center font-mono text-2xs text-muted/40">
+                          <div class="mx-auto flex min-h-12 min-w-[64px] items-center justify-center font-mono text-2xs text-muted">
                             —
                           </div>
                         {/if}
@@ -1500,7 +1514,7 @@
                             −{c.wrongSubmits}
                           </div>
                         {:else}
-                          <div class="mx-auto flex h-8 w-10 items-center justify-center font-mono text-2xs text-muted/40">
+                          <div class="mx-auto flex h-8 w-10 items-center justify-center font-mono text-2xs text-muted">
                             —
                           </div>
                         {/if}
@@ -1601,7 +1615,7 @@
       {/if}
     {:else}
       <!-- ==================== A2 · 3-PANE BUILDER & SCORING FORMULA ==================== -->
-      <div class="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-[256px_minmax(0,1fr)_300px]">
+      <div class="trainer-builder mt-5 grid grid-cols-1 gap-6 xl:grid-cols-[256px_minmax(0,1fr)_300px]">
         <!-- LEFT PANE: Chapters & Items Rail -->
         <div class="flex flex-col border border-line bg-surface">
           <div class="flex items-center justify-between border-b border-line px-3.5 py-2.5">
@@ -1702,7 +1716,7 @@
         </div>
 
         <!-- CENTER PANE: Active Item Editor -->
-        <div class="flex min-w-0 flex-col gap-4">
+        <div class="item-editor flex min-w-0 flex-col gap-4">
           {#if activeItemView}
             <div class="flex flex-wrap items-center justify-between gap-3 border border-line bg-surface px-4 py-3">
               <span class="admin-label">
@@ -1723,7 +1737,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
+            <div class="editor-pair grid gap-3">
               <label class="flex flex-col gap-1">
                 <span class="admin-label">{tr('admin.trainers.builder.itemTitle')}</span>
                 <input type="text" class="field" bind:value={editTitle} />
@@ -1782,7 +1796,7 @@
 
               {#if editKind === 'expr'}
                 <!-- 1-Line Expression: Input Fixture (`setupCode`) + Starter Expression -->
-                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div class="editor-pair grid gap-4">
                   <div class="flex flex-col border border-line bg-canvas">
                     <div class="border-b border-line bg-surface px-3 py-2">
                       <span class="admin-label">{tr('admin.trainers.builder.setupFixture')}</span>
@@ -1807,7 +1821,7 @@
                 </div>
               {:else}
                 <!-- Starter Code + Open Examples (`code`) -->
-                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div class="editor-pair grid gap-4">
                   <div class="flex flex-col border border-line bg-canvas">
                     <div class="border-b border-line bg-surface px-3 py-2">
                       <span class="admin-label">{tr('admin.trainers.builder.starterCode')}</span>
@@ -1865,7 +1879,7 @@
                     {tr('admin.trainers.builder.rootOnlyNote')}
                   </span>
                 </div>
-                <div class="grid grid-cols-1 divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                <div class="editor-pair grid divide-y divide-line">
                   <div class="flex flex-col">
                     <div class="border-b border-line bg-surface px-3 py-1.5 font-mono text-micro font-bold text-muted">
                       {editKind === 'expr'
@@ -2254,3 +2268,73 @@
     {/if}
   </AdminPage>
 {/if}
+
+<style>
+  .trainer-list, .item-editor {
+    container-type: inline-size;
+  }
+
+  .trainer-list .admin-list-row > :first-child {
+    flex: 1 1 0;
+    overflow-wrap: anywhere;
+  }
+
+  .compact-label {
+    display: none;
+  }
+
+  @container (max-width: 1100px) {
+    .trainer-list .admin-list-head {
+      display: none;
+    }
+
+    .trainer-list .admin-list-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+      align-items: start;
+    }
+
+    .trainer-list .admin-list-row > :first-child {
+      grid-column: 1 / -1;
+    }
+
+    .trainer-list .admin-list-row > div {
+      width: auto;
+      align-items: start;
+      justify-content: start;
+      text-align: left;
+    }
+
+    .compact-label {
+      display: block;
+    }
+  }
+
+  .trainer-builder {
+    overflow-wrap: anywhere;
+  }
+
+  .trainer-builder :is(input, select, textarea, button) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .trainer-builder button {
+    white-space: normal;
+  }
+
+  .editor-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @container (min-width: 600px) {
+    .editor-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .editor-pair.divide-y > :last-child {
+      border-top: 0;
+      border-left-width: 1px;
+    }
+  }
+</style>

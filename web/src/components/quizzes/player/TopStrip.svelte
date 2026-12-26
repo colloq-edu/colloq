@@ -30,25 +30,25 @@
   const urgent = $derived(seconds !== null && seconds <= 5)
 </script>
 
-<div class="flex flex-col gap-[10px] px-5 pt-4">
+<div class="sticky top-0 z-10 flex flex-col gap-[10px] bg-canvas px-5 pb-2 pt-4 lg:gap-5 lg:pb-4">
   <div class="flex items-baseline justify-between gap-4">
-    <span class="font-mono text-[14px] font-bold leading-4 text-ink">
+    <span class="shrink-0 font-mono text-[14px] lg:text-[18px] lg:leading-6 font-bold leading-4 text-ink">
       {index !== null ? questionNumber(index, total) : ''}
     </span>
     <span class="flex min-w-0 items-baseline gap-2">
-      <span class="truncate text-[14px] font-semibold leading-4 text-muted">{name}</span>
-      <span class="shrink-0 font-mono text-[14px] font-bold leading-4 text-ink">{formatNumber(score)}</span>
+      <span class="truncate text-[14px] lg:text-[18px] lg:leading-6 font-semibold leading-4 text-muted">{name}</span>
+      <span class="shrink-0 font-mono text-[14px] lg:text-[18px] lg:leading-6 font-bold leading-4 text-ink">{formatNumber(score)}</span>
     </span>
   </div>
   <div class="flex h-4 shrink-0 items-center gap-[10px]">
-    <div class="flex h-1 grow bg-raised" aria-hidden="true">
+    <div class="flex h-1 grow lg:h-2 bg-raised" aria-hidden="true">
       <div
-        class="h-1 transition-[width] duration-200 ease-linear {open === null ? 'bg-line' : urgent ? 'bg-warning' : 'bg-accent'}"
+        class="h-full transition-[width] duration-200 ease-linear {open === null ? 'bg-line' : urgent ? 'bg-warning' : 'bg-accent'}"
         style:width="{(share * 100).toFixed(2)}%"
       ></div>
     </div>
     <span
-      class="w-11 shrink-0 text-right font-mono text-[14px] font-bold leading-4 {urgent ? 'text-warning' : 'text-accent-text'}"
+      class="w-14 shrink-0 lg:w-20 text-right font-mono text-[14px] lg:text-[18px] lg:leading-6 font-bold leading-4 {urgent ? 'text-warning' : 'text-accent-text'}"
       role="timer"
       aria-live="off"
     >

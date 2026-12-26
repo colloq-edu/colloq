@@ -39,7 +39,7 @@
       class={cn(
         'border-l-2 border-accent bg-surface',
         // `!`: Code sets its own 13 px (text-code), and cn() does not merge.
-        surface === 'projector' ? 'px-6 py-5 !text-[24px] !leading-[34px]' : 'px-3 py-2.5 !text-[14px] !leading-[20px]',
+        surface === 'projector' ? 'px-6 py-5 !text-[24px] !leading-[34px]' : 'px-3 py-2.5 !text-[14px] !leading-[20px] lg:!text-[16px] lg:!leading-6',
       )}
     />
   {:else if media.kind === 'formula'}
@@ -47,7 +47,7 @@
     <div
       class={cn(
         'overflow-x-auto text-ink',
-        surface === 'projector' ? 'text-[34px]' : surface === 'phone' ? 'text-[17px]' : 'text-[20px]',
+        surface === 'projector' ? 'text-[34px]' : surface === 'phone' ? 'text-[17px] lg:text-[24px]' : 'text-[20px]',
       )}
     >
       {#if html !== null}{@html html}{:else}<p class="py-2 text-center font-mono text-[0.6em]">{media.tex}</p>{/if}
@@ -60,7 +60,7 @@
       decoding="async"
       class={cn(
         'mx-auto block max-w-full object-contain',
-        surface === 'projector' ? 'max-h-[440px]' : surface === 'phone' ? 'max-h-[240px]' : 'max-h-[260px]',
+        surface === 'projector' ? 'max-h-[440px]' : surface === 'phone' ? 'max-h-[240px] lg:max-h-[400px]' : 'max-h-[260px]',
       )}
     />
   {/if}

@@ -16,13 +16,13 @@
   let { kind, onagain }: Props = $props()
 </script>
 
-<main class="mx-auto flex min-h-full w-full max-w-[520px] flex-col bg-canvas px-6 pb-10 pt-5">
+<main class="mx-auto flex min-h-full w-full max-w-[1000px] reading-ui flex-col bg-canvas px-6 pb-10 pt-5">
   <Wordmark tone="onLight" />
   <section class="flex flex-col gap-4 pt-[18vh]" role="status">
     <h1 class="text-[34px] font-black leading-[38px] tracking-[-0.03em] text-ink">
       {kind === 'kicked' ? tr('quiz.kicked.title') : tr('quiz.gone.title')}
     </h1>
-    <p class="max-w-[340px] text-[17px] leading-[26px] text-muted">
+    <p class="max-w-[50ch] text-[17px] leading-[26px] text-muted">
       {kind === 'kicked' ? tr('quiz.kicked.note') : tr('quiz.gone.note')}
     </p>
   </section>

@@ -645,9 +645,9 @@
     {:else if !draft}
       <p class="px-5 py-8 text-ui text-muted" role="status">{tr('admin.quizzes.editor.loading')}</p>
     {:else}
-      <div class="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_340px]">
+      <div class="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)_300px] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
         <!-- Left: the questions. -->
-        <aside class="border-line bg-surface max-lg:border-b lg:min-h-0 lg:overflow-y-auto lg:border-r" aria-label={tr('admin.quizzes.list.head')}>
+        <aside class="min-w-0 border-line bg-surface max-lg:max-h-[45dvh] max-lg:overflow-auto max-lg:border-b lg:min-h-0 lg:overflow-y-auto lg:border-r" aria-label={tr('admin.quizzes.list.head')}>
           <QuestionList
             questions={draft.questions}
             selected={selectedId}
@@ -662,7 +662,7 @@
         </aside>
 
         <!-- Middle: the open question. -->
-        <main class="min-w-0 px-8 py-6 max-[640px]:px-4 lg:min-h-0 lg:overflow-y-auto">
+        <main class="min-w-0 px-4 py-6 xl:px-8 lg:min-h-0 lg:overflow-y-auto">
           {#if removed}
             <div class="mb-5 flex flex-wrap items-center gap-3 border border-line bg-surface px-4 py-2.5" role="status">
               <p class="min-w-0 flex-1 text-ui text-ink">{tr('admin.quizzes.editor.removed', { n: questionNumber(removed.index) })}</p>
@@ -680,7 +680,7 @@
                 <h1 class="admin-label text-ink">
                   {tr('admin.quizzes.editor.questionOf', { n: questionNumber(index), total: draft.questions.length })}
                 </h1>
-                <div class="flex items-center gap-4">
+                <div class="flex flex-wrap items-center gap-4">
                   <button
                     type="button"
                     class="admin-link"

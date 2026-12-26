@@ -46,7 +46,7 @@ export const trainerMessages: MessageCatalog = {
 
   'trainers.nav.tasks': { ru: 'Задания', en: 'Exercises' },
   'trainers.nav.leaderboard': { ru: 'Лидерборд', en: 'Leaderboard' },
-  'trainers.nav.screen': { ru: 'Экран /screen', en: 'Projector /screen' },
+  'trainers.nav.screen': { ru: 'На проектор', en: 'Projector' },
   'trainers.nav.backToHub': {
     ru: '← Все соревнования и тренажёры',
     en: '← All competitions and trainers',
@@ -61,7 +61,7 @@ export const trainerMessages: MessageCatalog = {
   },
   'trainers.keyBanner.dismiss': { ru: 'Сохранил, скрыть', en: 'Saved, hide' },
 
-  'trainers.header.yourPoints': { ru: 'ВАШИ ОЧКИ', en: 'YOUR POINTS' },
+  'trainers.header.yourPoints': { ru: 'ВАШИ БАЛЛЫ', en: 'YOUR POINTS' },
   'trainers.header.yourPlace': { ru: 'ВАШЕ МЕСТО', en: 'YOUR PLACE' },
   'trainers.header.timer': { ru: 'ЛИЧНЫЙ ТАЙМЕР', en: 'PERSONAL TIMER' },
   'trainers.header.solvedOf': {
@@ -87,11 +87,11 @@ export const trainerMessages: MessageCatalog = {
 
   'trainers.join.title': { ru: 'Представьтесь для участия', en: 'Enter your name to start' },
   'trainers.join.hint': {
-    ru: 'Используется единый ключ участника соревнований, контестов и тренажёров.',
-    en: 'Uses the same participant key across competitions, contests and trainers.',
+    ru: 'Войти по ключу участника',
+    en: 'Sign in with a participant key',
   },
-  'trainers.join.placeholder': { ru: '@telegram или почта', en: '@telegram or email' },
-  'trainers.join.submit': { ru: 'ПРИСОЕДИНИТЬСЯ', en: 'JOIN' },
+  'trainers.join.placeholder': { ru: '@username или email', en: '@telegram or email' },
+  'trainers.join.submit': { ru: 'Присоединиться', en: 'Join' },
   'trainers.start.title': {
     ru: 'Личный тест на {minutes} мин',
     en: 'Personal {minutes}-minute test',
@@ -100,7 +100,7 @@ export const trainerMessages: MessageCatalog = {
     ru: 'Отсчёт времени начнётся сразу после нажатия «Начать тест». До старта задания скрыты.',
     en: 'Your countdown begins as soon as you press “Start test”. Exercises stay hidden until then.',
   },
-  'trainers.start.button': { ru: 'НАЧАТЬ ТЕСТ', en: 'START TEST' },
+  'trainers.start.button': { ru: 'Начать тест', en: 'START TEST' },
   'trainers.finish.button': { ru: 'Завершить досрочно', en: 'Finish early' },
   'trainers.finish.done': { ru: 'Попытка завершена', en: 'Attempt finished' },
 
@@ -142,19 +142,19 @@ export const trainerMessages: MessageCatalog = {
     en: 'Practiced in {curr}s (best {best}s · reps: {count})',
   },
   'trainers.fluency.repracticeBtn': {
-    ru: 'ПОВТОРИТЬ НА СКОРОСТЬ',
-    en: 'PRACTICE FOR SPEED',
+    ru: 'Повторить на скорость',
+    en: 'Practice for speed',
   },
   'trainers.fluency.chapterAvgSec': { ru: 'ср. {sec} с', en: 'avg {sec}s' },
-  'trainers.fluency.firstTryPct': { ru: '{pct}% с 1-й поп.', en: '{pct}% 1st try' },
+  'trainers.fluency.firstTryPct': { ru: '{pct}% с первой попытки', en: '{pct}% 1st try' },
 
   'trainers.expr.fixtureLabel': {
-    ru: 'ВХОДНЫЕ ДАННЫЕ (ДОСТУПНЫ В ВЫРАЖЕНИИ)',
+    ru: 'ДАННЫЕ ДЛЯ ВЫРАЖЕНИЯ',
     en: 'INPUT FIXTURE (AVAILABLE IN EXPRESSION)',
   },
   'trainers.expr.inputLabel': {
-    ru: 'ОДНОСТРОЧНОЕ ВЫРАЖЕНИЕ PYTHON · ENTER — ЗАПУСТИТЬ, CTRL+ENTER — ОТПРАВИТЬ',
-    en: 'ONE-LINE PYTHON EXPRESSION · ENTER TO RUN, CTRL+ENTER TO SUBMIT',
+    ru: 'Выражение Python · Enter для запуска, Ctrl+Enter для отправки',
+    en: 'Python expression · Enter to run, Ctrl+Enter to submit',
   },
   'trainers.expr.placeholder': {
     ru: 'Например: df.groupby("city")["sales"].sum()',
@@ -162,7 +162,7 @@ export const trainerMessages: MessageCatalog = {
   },
 
   'trainers.points.potential': {
-    ru: 'Сейчас решение даст {points} из {base} б.',
+    ru: 'За верный ответ сейчас вы получите {points} из {base} б.',
     en: 'Solving now yields {points} of {base} pts',
   },
   'trainers.points.locked': {
@@ -189,13 +189,13 @@ export const trainerMessages: MessageCatalog = {
   'trainers.points.hintTitle': { ru: 'ПОДСКАЗКА', en: 'HINT' },
   'trainers.points.explanationTitle': { ru: 'РАЗБОР РЕШЕНИЯ', en: 'EXPLANATION' },
 
-  'trainers.action.run': { ru: '► ЗАПУСТИТЬ', en: '► RUN EXAMPLES' },
-  'trainers.action.running': { ru: 'ЗАПУСК…', en: 'RUNNING…' },
-  'trainers.action.submit': { ru: 'ОТПРАВИТЬ', en: 'SUBMIT' },
-  'trainers.action.submitting': { ru: 'ПРОВЕРКА…', en: 'CHECKING…' },
+  'trainers.action.run': { ru: 'Запустить', en: 'Run examples' },
+  'trainers.action.running': { ru: 'Запуск…', en: 'RUNNING…' },
+  'trainers.action.submit': { ru: 'Отправить', en: 'Submit' },
+  'trainers.action.submitting': { ru: 'Проверка…', en: 'CHECKING…' },
   'trainers.action.resetStarter': { ru: 'Сбросить к шаблону', en: 'Reset to starter' },
 
-  'trainers.output.title': { ru: 'РЕЗУЛЬТАТ ЗАПУСКА И ПРЕВЬЮ', en: 'RUN OUTPUT & PREVIEW' },
+  'trainers.output.title': { ru: 'РЕЗУЛЬТАТ ЗАПУСКА', en: 'RUN OUTPUT & PREVIEW' },
   'trainers.output.submitNumber': { ru: 'ОТПРАВКА #{num}', en: 'SUBMISSION #{num}' },
   'trainers.output.queued': { ru: 'В ОЧЕРЕДИ', en: 'QUEUED' },
   'trainers.output.runningState': { ru: 'ВЫПОЛНЯЕТСЯ…', en: 'RUNNING…' },
@@ -209,12 +209,12 @@ export const trainerMessages: MessageCatalog = {
     en: 'Running in isolated Python sandbox…',
   },
   'trainers.output.astFreeNote': {
-    ru: 'Проверка стиля AST и синтаксиса не списывает попытки и не уменьшает баллы за задание.',
+    ru: 'За ошибки синтаксиса и нарушение ограничений на код попытки и баллы не снимаются.',
     en: 'AST style and syntax checks do not consume attempts or reduce item points.',
   },
   'trainers.output.caseOk': { ru: 'OK', en: 'OK' },
   'trainers.output.caseFail': { ru: 'ОШИБКА', en: 'FAIL' },
-  'trainers.output.inputPreview': { ru: 'ВХОД (ФИКСТУРА)', en: 'INPUT FIXTURE' },
+  'trainers.output.inputPreview': { ru: 'ВХОДНЫЕ ДАННЫЕ', en: 'INPUT FIXTURE' },
   'trainers.output.actualPreview': { ru: 'ВАШ РЕЗУЛЬТАТ', en: 'YOUR OUTPUT' },
   'trainers.output.expectedPreview': { ru: 'ОЖИДАЛОСЬ', en: 'EXPECTED' },
   'trainers.output.arrayTruncated': {
@@ -240,17 +240,17 @@ export const trainerMessages: MessageCatalog = {
   'trainers.verdict.OK': { ru: 'ВЕРНО', en: 'SOLVED' },
   'trainers.verdict.PARTIAL': { ru: 'ЧАСТИЧНО', en: 'PARTIAL' },
   'trainers.verdict.WA': { ru: 'НЕВЕРНЫЙ ОТВЕТ', en: 'WRONG ANSWER' },
-  'trainers.verdict.STYLE': { ru: 'НАРУШЕНИЕ AST · 0 ШТРАФА', en: 'AST RULE · NO PENALTY' },
-  'trainers.verdict.CE': { ru: 'СИНТАКСИС · 0 ШТРАФА', en: 'SYNTAX · NO PENALTY' },
+  'trainers.verdict.STYLE': { ru: 'Нарушены ограничения на код · без штрафа', en: 'AST RULE · NO PENALTY' },
+  'trainers.verdict.CE': { ru: 'Ошибка синтаксиса · без штрафа', en: 'SYNTAX · NO PENALTY' },
   'trainers.verdict.RE': { ru: 'ОШИБКА ВЫПОЛНЕНИЯ', en: 'RUNTIME ERROR' },
   'trainers.verdict.TL': { ru: 'ЛИМИТ ВРЕМЕНИ', en: 'TIME LIMIT' },
   'trainers.verdict.ML': { ru: 'ЛИМИТ ПАМЯТИ', en: 'MEMORY LIMIT' },
   'trainers.verdict.SE': { ru: 'СБОЙ ПРОВЕРКИ', en: 'SYSTEM ERROR' },
 
-  'trainers.rules.cardTitle': { ru: 'ФОРМУЛА ОЧКОВ', en: 'SCORING RULES' },
+  'trainers.rules.cardTitle': { ru: 'КАК СЧИТАЮТСЯ БАЛЛЫ', en: 'SCORING RULES' },
   'trainers.rules.wrongPenalty': { ru: 'Неверная отправка', en: 'Wrong submit' },
   'trainers.rules.freeRuns': { ru: 'Кнопка «Запустить»', en: 'Preliminary run' },
-  'trainers.rules.freeUnlimited': { ru: '∞ беспл.', en: '∞ free' },
+  'trainers.rules.freeUnlimited': { ru: 'без лимита', en: '∞ free' },
   'trainers.rules.freeWithPenalty': {
     ru: '{free} беспл. · −{pct}%',
     en: '{free} free · −{pct}%',
