@@ -642,7 +642,7 @@
   {/if}
 {/snippet}
 
-<div class="competition-ui flex h-full flex-col overflow-auto bg-canvas text-ink [overflow-wrap:anywhere] [&>*]:shrink-0">
+<div class="competition-ui flex h-full flex-col overflow-auto bg-canvas text-ink [overflow-wrap:anywhere] trainer-screen">
   {#if route.view !== 'screen'}
     <TopBar
       name={me?.entrant?.name ?? null}
@@ -716,7 +716,7 @@
     {@const phase = trainerPhase(viewData.trainer, now)}
     <!-- Trainer Header (T1, T2, T3) -->
     <header class="border-b border-line bg-canvas px-4 pt-5 sm:px-10">
-      <div class="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div class="mx-auto flex trainer-width flex-col gap-4">
         <div class="flex flex-wrap items-start justify-between gap-6">
           <div class="flex min-w-0 flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-2.5">
@@ -736,7 +736,7 @@
                 · {tr('trainers.header.entrants', { count: viewData.entrants })}
               </span>
             </div>
-            <h1 class="text-head font-black tracking-tight text-ink sm:text-[26px] sm:leading-8">
+            <h1 class="text-head font-black tracking-tight text-ink trainer-title">
               {viewData.trainer.title}
             </h1>
           </div>
@@ -854,7 +854,7 @@
     <!-- One-time newcomer key banner shown ONLY immediately after minting a fresh participant key on join -->
     {#if justIssuedKey}
       <div class="border-b border-accent bg-[#DDF3FB] px-4 py-2.5 sm:px-10">
-        <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-2xs text-ink">
+        <div class="mx-auto flex trainer-width flex-wrap items-center justify-between gap-3 text-2xs text-ink">
           <span>
             {tr('trainers.keyBanner.text')}
             <strong class="ml-1 font-mono text-primary">{justIssuedKey}</strong>
@@ -871,7 +871,7 @@
     {/if}
 
     {#if route.view === 'leaderboard'}
-      <main class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-10">
+      <main class="mx-auto w-full trainer-width px-4 py-6 sm:px-10">
         {#if board}
           <TrainerLeaderboard {board} onselectitem={selectItemIndex} />
         {:else}
@@ -885,7 +885,7 @@
       {#if !viewData.mine?.joined && viewData.accepting !== 'draft'}
         <div class="border-b border-line bg-surface px-4 py-4 sm:px-10">
           <form
-            class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4"
+            class="mx-auto flex trainer-width flex-wrap items-center justify-between gap-4"
             onsubmit={handleJoin}
           >
             <div class="flex flex-col gap-0.5">
@@ -967,9 +967,9 @@
           {/each}
         </div>
 
-        <div class="mx-auto flex w-full max-w-[1440px] flex-1 items-stretch">
+        <div class="mx-auto flex w-full trainer-width flex-1 items-stretch">
           <!-- Left Chapter & Task Rail (Desktop T1 / T2) -->
-          <aside class="sticky top-0 hidden max-h-dvh w-[272px] self-start shrink-0 flex-col border-r border-line bg-surface lg:flex">
+          <aside class="sticky top-0 hidden max-h-dvh task-list self-start shrink-0 flex-col border-r border-line bg-surface lg:flex">
             {#if viewData.mine?.joined && (reviewItems.length > 0 || railFilter === 'review')}
               <div class="flex border-b border-line bg-canvas p-1.5 text-micro font-bold">
                 <button
@@ -1378,7 +1378,7 @@
                       aria-label={itemDetail.title}
                       bind:value={textInput}
                       placeholder={tr('trainers.question.textPlaceholder')}
-                      class="h-11 w-full max-w-[460px] border border-line bg-canvas px-3.5 font-mono text-ui text-ink focus:border-primary focus:outline-none"
+                      class="h-11 w-full answer-field border border-line bg-canvas px-3.5 font-mono text-ui text-ink focus:border-primary focus:outline-none"
                     />
                   {:else if itemDetail.kind === 'order'}
                     <div class="flex flex-col gap-2">
@@ -1519,7 +1519,7 @@
           </main>
 
           <!-- Right Topic Mastery Map, Scoring Formula & Mini-Leaderboard Rail (T2) -->
-          <aside class="hidden w-[288px] shrink-0 flex-col gap-5 border-l border-line bg-canvas p-5 xl:flex">
+          <aside class="hidden progress-panel shrink-0 flex-col gap-5 border-l border-line bg-canvas p-5 xl:flex">
             {#if chapterMastery.length > 0}
               <div class="flex flex-col gap-2.5 border border-line bg-surface p-3.5">
                 <span class="text-micro font-black uppercase tracking-caps text-ink">
@@ -1568,13 +1568,13 @@
               <span class="text-micro font-black uppercase tracking-caps text-ink">
                 {tr('trainers.rules.cardTitle')}
               </span>
-              <div class="flex items-center justify-between gap-3 text-2xs [&>span:last-child]:shrink-0">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.wrongPenalty')}</span>
                 <span class="font-mono font-bold text-danger">
                   −{viewData.trainer.scoring.wrongSubmitPenaltyPct} %
                 </span>
               </div>
-              <div class="flex items-center justify-between gap-3 text-2xs [&>span:last-child]:shrink-0">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.freeRuns')}</span>
                 <span class="font-mono font-bold text-ink">
                   {viewData.trainer.scoring.freeRuns === null
@@ -1585,13 +1585,13 @@
                       })}
                 </span>
               </div>
-              <div class="flex items-center justify-between gap-3 text-2xs [&>span:last-child]:shrink-0">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.hintCost')}</span>
                 <span class="font-mono font-bold text-warning">
                   −{viewData.trainer.scoring.hintPenaltyPct} %
                 </span>
               </div>
-              <div class="flex items-center justify-between gap-3 text-2xs [&>span:last-child]:shrink-0">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.floor')}</span>
                 <span class="font-mono font-bold text-positive">
                   {viewData.trainer.scoring.floorPct} %
@@ -1639,3 +1639,14 @@
     {/if}
   {/if}
 </div>
+
+<style>
+  .trainer-screen > *, .metric > span:last-child { flex-shrink: 0; }
+  .trainer-width { max-width: 1440px; }
+  .task-list { width: 272px; }
+  .progress-panel { width: 288px; }
+  .answer-field { max-width: 460px; }
+  @media (min-width: 640px) {
+    .trainer-title { font-size: 26px; line-height: 2rem; }
+  }
+</style>

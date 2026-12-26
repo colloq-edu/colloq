@@ -163,10 +163,10 @@
   role="dialog"
   aria-modal="true"
   aria-labelledby="connect-mcp-title"
-  class="dialog-veil fixed inset-0 z-50 flex items-center justify-center bg-brand/40 p-6 max-[640px]:p-3"
+  class="dialog-veil fixed inset-0 z-50 flex items-center justify-center bg-brand/40 p-6"
 >
-  <div class="dialog-card flex max-h-full min-w-0 w-full overflow-y-auto [overflow-wrap:anywhere] max-w-[760px] flex-col border border-line bg-canvas shadow-pop">
-    <div class="flex shrink-0 items-start gap-4 border-b border-line px-6 pb-4 pt-5 max-[640px]:px-4">
+  <div class="dialog-card flex max-h-full min-w-0 w-full overflow-y-auto [overflow-wrap:anywhere] flex-col border border-line bg-canvas shadow-pop">
+    <div class="flex shrink-0 items-start gap-4 border-b border-line px-6 pb-4 pt-5">
       <div class="min-w-0 flex-1">
         <h2 id="connect-mcp-title" class="text-head font-black text-ink">{tr('admin.mcp.title')}</h2>
         <p class="mt-1 text-2xs text-muted">{tr('admin.mcp.lede')}</p>
@@ -181,7 +181,7 @@
       </button>
     </div>
 
-    <div class="grid shrink-0 grid-cols-2 border-b border-line px-6 max-[640px]:px-4" role="tablist" aria-labelledby="connect-mcp-title">
+    <div class="grid shrink-0 grid-cols-2 border-b border-line px-6" role="tablist" aria-labelledby="connect-mcp-title">
       <button
         type="button"
         role="tab"
@@ -204,7 +204,7 @@
       </button>
     </div>
 
-    <div class="mcp-content min-h-0 flex-1 overflow-y-auto px-6 py-5 max-[640px]:px-4">
+    <div class="mcp-content min-h-0 flex-1 overflow-y-auto px-6 py-5">
       {#if loading}
         <p class="flex items-center gap-2 text-ui text-muted">
           <Icon name="spinner" size={15} class="animate-spin" />
@@ -233,11 +233,11 @@
           {#each snippets as item (item.key)}
             <div class="flex flex-col gap-1.5">
               <p class="text-2xs font-bold text-ink">{item.label}</p>
-              <div class="flex items-start gap-2.5 bg-[#0A1330] max-[640px]:flex-col px-3 py-2.5">
-                <pre class="min-w-0 max-w-full flex-1 max-[640px]:flex-none whitespace-pre-wrap break-all font-mono text-micro leading-5 text-[#E6E7E8]">{item.shown}</pre>
+              <div class="flex items-start gap-2.5 snippet px-3 py-2.5">
+                <pre class="min-w-0 max-w-full flex-1 whitespace-pre-wrap break-all font-mono text-micro leading-5">{item.shown}</pre>
                 <button
                   type="button"
-                  class="min-h-8 shrink-0 border border-[#16244B] px-2.5 text-2xs text-[#9BA6BE] transition-colors duration-quick hover:border-[#5E6B85] hover:text-white max-[640px]:min-h-11"
+                  class="min-h-8 shrink-0 border copy px-2.5 text-2xs transition-colors duration-quick"
                   onclick={() => void copy(item.real, item.key)}
                 >
                   {copied === item.key ? tr('admin.copied') : tr('admin.runners.connect.copy')}
@@ -253,15 +253,15 @@
       {/if}
     </div>
 
-    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-t border-line bg-surface px-6 py-3.5 max-[640px]:px-4">
-      <p class="min-w-0 flex-1 basis-[240px] text-2xs text-muted">
+    <div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-t border-line bg-surface px-6 py-3.5">
+      <p class="min-w-0 flex-1 footer-note text-2xs text-muted">
         {tr('admin.mcp.revokeHint')}
       </p>
       <div class="flex w-full flex-wrap gap-2 sm:w-auto">
         {#if config}
           <button
             type="button"
-            class="btn-ghost max-[640px]:flex-1"
+            class="btn-ghost"
             onclick={() => (revealSecret = !revealSecret)}
           >
             {revealSecret ? tr('admin.mcp.hideSecret') : tr('admin.mcp.showSecret')}
@@ -269,7 +269,7 @@
         {/if}
         <button
           type="button"
-          class="btn-outline max-[640px]:flex-1"
+          class="btn-outline"
           onclick={onclose}
         >
           {tr('admin.runners.connect.done')}
@@ -280,6 +280,23 @@
 </div>
 
 <style>
+  .dialog-card { max-width: 760px; }
+  .snippet { background: #0a1330; }
+  .snippet pre { color: #e6e7e8; }
+  .copy { border-color: #16244b; color: #9ba6be; }
+  .footer-note { flex-basis: 240px; }
+  @media (hover: hover) and (pointer: fine) {
+    .copy:hover { border-color: #5e6b85; color: white; }
+  }
+  @media (width < 640px) {
+    .dialog-veil { padding: 0.75rem; }
+    .dialog-card > div { padding-inline: 1rem; }
+    .snippet { flex-direction: column; }
+    .snippet pre { flex: none; }
+    .copy { min-height: 2.75rem; }
+    .btn-ghost, .btn-outline { flex: 1; }
+  }
+
   /* Let the entire dialog scroll when fixed controls would crowd out the snippets. */
   @media (max-width: 640px), (max-height: 600px) {
     .mcp-content {

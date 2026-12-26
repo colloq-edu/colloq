@@ -45,7 +45,7 @@
   const pad = (n: number) => String(n).padStart(2, '0')
 </script>
 
-<div class="flex grow flex-col lg:grid lg:grid-cols-[2fr_3fr] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:pt-8">
+<div class="flex grow flex-col results">
   <section class="flex flex-col gap-[6px] border-b border-line px-6 pb-6 pt-5">
     <p class="text-sm font-bold uppercase leading-5 tracking-label text-muted">{tr('quiz.final.kicker', { title })}</p>
     {#if mine && mine.place > 0}
@@ -78,7 +78,7 @@
     </section>
   {/if}
 
-  <div class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-line">
+  <div class="min-w-0 ranking">
     {#if history.length > 0}
       <section class="flex flex-col px-6 pt-4">
         <p class="pb-[6px] text-sm font-bold uppercase leading-5 tracking-label text-muted">{tr('quiz.final.history')}</p>
@@ -121,7 +121,7 @@
     {/if}
 
   </div>
-  <div class="mt-auto flex lg:col-span-2 lg:flex-row lg:items-center lg:justify-between flex-col gap-4 px-6 pb-9 pt-10">
+  <div class="mt-auto flex actions flex-col gap-4 px-6 pb-9 pt-10">
     <p class="text-[14px] leading-4 text-muted">{tr('quiz.final.saved')}</p>
     {#if onagain}
       <button
@@ -134,3 +134,11 @@
     {/if}
   </div>
 </div>
+
+<style>
+  @media (min-width: 1024px) {
+    .results { display: grid; grid-template-columns: 2fr 3fr; padding-top: 2rem; grid-template-rows: auto 1fr; align-items: start; column-gap: 2rem; }
+    .ranking { grid-column: 2; grid-row: 1 / span 2; border-left: 1px solid rgb(var(--line)); }
+    .actions { grid-column: span 2; flex-direction: row; align-items: center; justify-content: space-between; }
+  }
+</style>

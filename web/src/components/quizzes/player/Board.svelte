@@ -20,8 +20,8 @@
   const gap = $derived(gapToLeader(mine))
 </script>
 
-<div class="flex grow flex-col lg:grid lg:grid-cols-[2fr_3fr] lg:grid-rows-[1fr_auto] lg:gap-6 lg:pt-8">
-  <section class="flex flex-col gap-[6px] border-b border-line px-6 lg:border-b-0 lg:border-r pb-6 pt-6">
+<div class="flex grow flex-col board">
+  <section class="flex flex-col gap-[6px] border-b border-line px-6 summary pb-6 pt-6">
     <p class="text-sm font-bold uppercase leading-5 tracking-label text-muted">
       {tr('quiz.board.title')} · {tr('quiz.host.boardAfter', { count: view.index + 1, total })}
     </p>
@@ -41,9 +41,9 @@
   <ol class="flex flex-col px-6 pt-3">
     {#each view.rows.slice(0, 5) as row (row.playerId)}
       {@const own = row.playerId === playerId}
-      <li class="flex h-12 lg:h-16 items-center gap-3 border-b border-line {own ? '-mx-3 bg-raised px-3' : ''}">
+      <li class="flex h-12 rank items-center gap-3 border-b border-line {own ? '-mx-3 bg-raised px-3' : ''}">
         <span class="w-7 shrink-0 font-mono text-[15px] font-bold text-muted">{row.place}</span>
-        <span class="min-w-0 grow truncate text-[16px] lg:text-[20px] font-bold leading-5 text-ink">
+        <span class="min-w-0 grow truncate text-[16px] player font-bold leading-5 text-ink">
           {row.name}{#if own}<span class="pl-2 text-[13px] font-normal text-muted">{tr('quiz.board.you')}</span>{/if}
         </span>
         <span class="shrink-0 font-mono text-[15px] font-bold text-ink">{formatNumber(row.score)}</span>
@@ -51,5 +51,15 @@
     {/each}
   </ol>
 
-  <p class="mt-auto px-6 lg:col-span-2 pb-10 pt-10 text-center text-[15px] leading-[18px] text-muted">{tr('quiz.reveal.next')}</p>
+  <p class="mt-auto px-6 next-step pb-10 pt-10 text-center text-[15px] leading-[18px] text-muted">{tr('quiz.reveal.next')}</p>
 </div>
+
+<style>
+  @media (min-width: 1024px) {
+    .board { display: grid; grid-template-columns: 2fr 3fr; padding-top: 2rem; grid-template-rows: 1fr auto; gap: 1.5rem; }
+    .summary { border-bottom-width: 0; border-right-width: 1px; }
+    .rank { height: 4rem; }
+    .player { font-size: 20px; }
+    .next-step { grid-column: span 2; }
+  }
+</style>

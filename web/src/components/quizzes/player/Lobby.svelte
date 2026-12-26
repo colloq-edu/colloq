@@ -28,8 +28,8 @@
       <span class="size-[10px] shrink-0 bg-accent" aria-hidden="true"></span>
       {tr('quiz.lobby.inGame')}
     </p>
-    <h1 class="pt-3 text-[48px] font-black lg:text-[88px] lg:leading-none leading-[58px] tracking-[-0.04em] text-ink [overflow-wrap:anywhere]">{name}</h1>
-    <p class="max-w-[44ch] pt-8 text-[17px] lg:text-[22px] lg:leading-8 leading-[26px] text-muted">{tr('quiz.lobby.wait')}</p>
+    <h1 class="pt-3 text-[48px] font-black name leading-[58px] tracking-[-0.04em] text-ink [overflow-wrap:anywhere]">{name}</h1>
+    <p class="max-w-[44ch] pt-8 text-[17px] waiting leading-[26px] text-muted">{tr('quiz.lobby.wait')}</p>
   </section>
 
   <footer class="mx-6 flex flex-wrap items-baseline justify-between gap-4 border-t border-line py-5">
@@ -40,3 +40,10 @@
     </p>
   </footer>
 </div>
+
+<style>
+  @media (min-width: 1024px) {
+    .name { font-size: 88px; line-height: 1; }
+    .waiting { font-size: 22px; line-height: 2rem; }
+  }
+</style>

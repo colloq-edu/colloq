@@ -62,7 +62,7 @@
   )
 </script>
 
-<div class="flex grow flex-col lg:grid lg:grid-cols-[2fr_3fr] lg:grid-rows-[1fr_auto] lg:items-start lg:gap-6 lg:pt-8">
+<div class="flex grow flex-col reveal">
   <section class="flex flex-col gap-[6px] px-6 pb-8 pt-7 {block}" aria-live="polite">
     <p class="font-mono text-[14px] font-bold leading-4 opacity-75">{questionNumber(view.index, total)}</p>
     <p class="flex items-center gap-3 pt-5 text-[clamp(32px,8vw,44px)] font-black leading-[48px] tracking-[-0.03em]">
@@ -135,5 +135,12 @@
     {/if}
 
   </div>
-  <p class="lg:col-span-2 mt-auto px-6 pb-10 pt-10 text-center text-[15px] leading-[18px] text-muted">{tr('quiz.reveal.next')}</p>
+  <p class="next-step mt-auto px-6 pb-10 pt-10 text-center text-[15px] leading-[18px] text-muted">{tr('quiz.reveal.next')}</p>
 </div>
+
+<style>
+  @media (min-width: 1024px) {
+    .reveal { display: grid; grid-template-columns: 2fr 3fr; padding-top: 2rem; grid-template-rows: 1fr auto; align-items: start; gap: 1.5rem; }
+    .next-step { grid-column: span 2; }
+  }
+</style>
