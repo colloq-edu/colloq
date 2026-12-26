@@ -13,6 +13,13 @@ tags the release. Do not edit it by hand in feature pull requests; see
 [RELEASING.md](RELEASING.md) for the release flow. The 0.1.0 section below was
 written by hand before that.
 
+## [0.34.2](https://github.com/colloq-edu/colloq/compare/v0.34.1...v0.34.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **trainers:** use the full workspace and keep leaderboard scores readable ([#85](https://github.com/colloq-edu/colloq/issues/85)) ([a378b8c](https://github.com/colloq-edu/colloq/commit/a378b8c76828bcea4e88bc23207c23e4053b926f))
+
 ## [0.34.1](https://github.com/colloq-edu/colloq/compare/v0.34.0...v0.34.1) (2026-12-26)
 
 
