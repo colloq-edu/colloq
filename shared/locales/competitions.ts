@@ -1063,8 +1063,8 @@ export const competitionsMessages: MessageCatalog = {
   'competitions.p.signIn': { ru: 'Войти', en: 'Sign in' },
   'competitions.p.signOut': { ru: 'Выйти', en: 'Sign out' },
   'competitions.p.noKey': {
-    ru: 'Ключ появится, когда вы вступите в первое соревнование.',
-    en: 'Your key appears once you join your first competition.',
+    ru: 'При первом участии вы получите ключ. Он подойдёт для соревнований, контестов, тестов и тренажёров.',
+    en: 'You get a key the first time you join. It works for competitions, contests, tests and trainers.',
   },
   'competitions.p.keyShape': {
     ru: 'Ключ — три группы по три знака, например K7Q-M2X-9FD.',

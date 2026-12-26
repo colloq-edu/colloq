@@ -52,7 +52,7 @@
     <title>Colloq — one link for the whole class</title>
     <meta
       name="description"
-      content="A shared Python notebook, lectures with handwritten notes and a separate answer from every student in Council. Colloq runs on your own machine; students join from a link."
+      content="Teach on your own server with Colloq. Share Python notebooks and slides, run live quizzes, and set auto-graded exercises, competitions and programming contests."
     />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#0f2d69" />
@@ -76,7 +76,7 @@
     <meta property="og:title" content="Colloq — one link for the whole class" />
     <meta
       property="og:description"
-      content="Give lectures, write code together and go through your students’ answers. Notebook, slides and tasks behind one link, with no sign-up for students."
+      content="Teach on your own server with Colloq. Share Python notebooks and slides, run live quizzes, and set auto-graded exercises, competitions and programming contests."
     />
     <meta property="og:url" content="https://colloq.ru/en/" />
     <meta property="og:image" content="https://colloq.ru/img/og-en.png?v=29ecbee2" />
@@ -215,15 +215,15 @@
             <p class="label label--on-brand">For lectures and hands-on classes</p>
             <h1 id="hero-h">One link<br />for the whole class.</h1>
             <p class="lead prose" id="hero-p">
-              A shared Python notebook, slides with handwritten notes and tasks where everyone answers
-              on their own sheet. A student needs a browser and a name.
+              Teach with slides, write Python together in a shared notebook and run a live quiz.
+              After class, give students practice exercises with instant feedback.
             </p>
             <div class="hero-actions">
               <a class="action-primary" href="#kak"
                 >See how a class runs <span aria-hidden="true">↗</span></a
               >
-              <a class="action-text" href="#kontesty"
-                >New: Contests <span aria-hidden="true">↓</span></a
+              <a class="action-text" href="#novoe"
+                >What’s new <span aria-hidden="true">↓</span></a
               >
             </div>
             <div class="room-line" aria-hidden="true">
@@ -282,6 +282,39 @@
         a reader who has already understood why they need this should not
         have to scroll eight screens to the first command.
       -->
+      <section class="section section--surface" id="novoe" aria-labelledby="new-h">
+        <div class="inner">
+          <div class="steps-head">
+            <h2 class="h2" id="new-h">What’s new</h2>
+            <span class="rule"></span>
+            <a class="meta" href="#sorevnovaniya">File submissions in competitions ↓</a>
+          </div>
+          <div class="steps">
+            <article class="step">
+              <div class="step-rule" aria-hidden="true"><i></i><b></b></div>
+              <p class="label">01 / Live quizzes</p>
+              <h3>One question for the whole room</h3>
+              <p>Show a QR code or PIN. Click the QR code to copy the link into your class chat. Students answer on a phone or laptop and you see how the votes split.</p>
+              <p>Ask what a snippet prints, show a chart or run an unscored poll.</p>
+            </article>
+            <article class="step">
+              <div class="step-rule" aria-hidden="true"><i></i><b></b></div>
+              <p class="label">02 / Tests and trainers</p>
+              <h3>Practice at your own pace</h3>
+              <p>Start with 100 NumPy or pandas exercises, or import tasks from an .ipynb notebook. Students try examples before submitting code for hidden tests.</p>
+              <p>For a timed test, set a time limit and an attempt cap. The gradebook shows scores, answers and code for each student.</p>
+            </article>
+            <article class="step">
+              <div class="step-rule" aria-hidden="true"><i></i><b></b></div>
+              <p class="label">03 / MCP</p>
+              <h3>Prepare with an assistant</h3>
+              <p>Choose “Connect MCP” in the teacher panel. Copy the settings into your AI assistant and ask it to build a quiz, create a trainer or export a gradebook.</p>
+              <p>Connect directly over HTTP or use the local CLI to work with files on your computer.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section class="section install-section" id="start" aria-labelledby="start-h">
         <div class="inner install-layout">
           <div class="install-copy">
@@ -478,18 +511,18 @@
         <div class="inner council-layout">
           <div class="council-copy">
             <p class="label">04 / Competitions</p>
-            <h2 class="h2" id="competitions-h">A task with<br />a hidden check — <br />Kaggle-style.</h2>
+            <h2 class="h2" id="competitions-h">A notebook or<br />an answer file.</h2>
           </div>
           <div class="council-copy">
             <p class="prose">
-              Give the group the data and the task. A participant sends a .ipynb notebook; the
-              server runs it from scratch and scores it with your metric. The answers it is scored
-              against never reach the participant, who sees their own place on the leaderboard.
+              Choose a submission format for each competition. Students can send an .ipynb notebook
+              for the server to run from scratch, or work locally and submit a file such as a CSV
+              of predictions or a ZIP of segmentation masks.
             </p>
             <ul class="council-points">
               <li>
-                <span>01</span>Every submission runs in a throwaway container with no network, its data
-                read-only.
+                <span>01</span>Colloq scores answers against hidden data with your metric and
+                shows each student their rank.
               </li>
               <li>
                 <span>02</span>Public and private parts of the leaderboard, a deadline with late
@@ -498,7 +531,7 @@
               <li><span>03</span>Its own page at a link like /k/name: no class needed.</li>
             </ul>
             <p class="council-ai">
-              Submissions can get GPUs — this server’s or a connected machine’s; up to eight
+              Notebooks can run on GPUs — this server’s or a connected machine’s; up to eight
               submissions share one card.
             </p>
           </div>
@@ -528,8 +561,8 @@
       <section class="section contests-section" id="kontesty" aria-labelledby="contests-h">
         <div class="inner council-layout">
           <div class="council-copy">
-            <p class="label">05 / Contests <span class="new-tag">New</span></p>
-            <h2 class="h2" id="contests-h">Problems with tests — <br />Codeforces-style.</h2>
+            <p class="label">05 / Contests</p>
+            <h2 class="h2" id="contests-h">Programming problems<br />with automatic tests.</h2>
           </div>
           <div class="council-copy">
             <p class="prose">
@@ -1009,9 +1042,9 @@ df.shape</pre
             <details>
               <summary>Can a whole course live here?</summary>
               <p>
-                Much of it: a course has its own page with a dated plan and the materials of every
-                class, and competitions with a leaderboard and contests with tests cover tasks with a
-                check. Grades and rosters stay in your own course system.
+                Much of it: each course has a page with the schedule and class materials.
+                Students can practise with trainers, competitions and contests.
+                Download quiz results and trainer gradebooks as CSV or Excel files.
               </p>
             </details>
           </div>

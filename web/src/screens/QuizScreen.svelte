@@ -269,7 +269,7 @@
     </p>
   </main>
 {:else}
-  <main class="mx-auto flex min-h-full w-full max-w-[520px] flex-col bg-canvas">
+  <main class="reading-ui mx-auto flex min-h-full w-full max-w-[1240px] flex-col bg-canvas md:px-6 lg:px-10 lg:py-6 [overflow-wrap:anywhere]">
     {#if !live.connected}
       <p class="sticky top-0 z-20 bg-warning/15 px-5 py-1.5 text-[13px] font-bold leading-4 text-warning" role="status">
         {tr('quiz.reconnecting')}

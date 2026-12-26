@@ -10561,24 +10561,24 @@ export const adminMessages: MessageCatalog = {
     "en": "Connect an AI assistant (MCP)"
   },
   "admin.mcp.lede": {
-    "ru": "Создавайте занятия, живые тетради, квизы, тесты-тренажёры, соревнования и контесты, управляйте ядром Python и выгружайте ведомости прямо из Claude, Cursor, VS Code или Antigravity.",
-    "en": "Create classes, live notebooks, quizzes, trainers, competitions, and contests, drive room Python kernels, and export gradebooks straight from Claude, Cursor, VS Code, or Antigravity."
+    "ru": "Подключите ассистента, чтобы создавать занятия и задания, запускать код и выгружать ведомости.",
+    "en": "Connect your assistant to create classes and tasks, run code and export gradebooks."
   },
   "admin.mcp.tab.http": {
-    "ru": "Прямой HTTP (/api/mcp)",
-    "en": "Streamable HTTP (/api/mcp)"
+    "ru": "Напрямую (HTTP)",
+    "en": "Direct (HTTP)"
   },
   "admin.mcp.tab.stdio": {
-    "ru": "Локальный CLI (colloq mcp)",
-    "en": "Local CLI (colloq mcp)"
+    "ru": "Локально (CLI)",
+    "en": "Local (CLI)"
   },
   "admin.mcp.httpNote": {
-    "ru": "Подключение напрямую к этому серверу без установки CLI. Доступ ограничен вашими курсами и занятиями ({name}).",
-    "en": "Connects straight to this server with nothing installed locally. Scoped to your courses and classes ({name})."
+    "ru": "Ассистент подключится к /api/mcp с правами пользователя {name}. Устанавливать Colloq на компьютер не нужно.",
+    "en": "Your assistant connects to /api/mcp with the permissions of {name}. No local installation is needed."
   },
   "admin.mcp.stdioNote": {
-    "ru": "Запускает локальный мост `colloq mcp`: помимо всех инструментов платформы позволяет загружать `.ipynb`, `.csv`, `.zip` с диска (`localPath`) и сохранять `.xlsx` / `.ipynb` напрямую на компьютер (`saveToPath`).",
-    "en": "Runs the local `colloq mcp` bridge: alongside all platform tools, streams `.ipynb`, `.csv`, and `.zip` files from disk (`localPath`) and saves exported `.xlsx` / `.ipynb` straight to your computer (`saveToPath`)."
+    "ru": "Команда colloq mcp запускает локальный сервер. Ассистент сможет загружать файлы с диска и сохранять на компьютер тетради и ведомости.",
+    "en": "The colloq mcp command starts a local server. Your assistant can upload local files and save notebooks and gradebooks to your computer."
   },
   "admin.mcp.loopbackWarn": {
     "ru": "Сервер открыт по локальному адресу ({url}): конфигурация подойдёт для ИИ-клиентов на этом же компьютере. Для внешнего доступа откройте панель по публичному адресу.",
@@ -10601,16 +10601,16 @@ export const adminMessages: MessageCatalog = {
     "en": "Personal Bearer token"
   },
   "admin.mcp.showSecret": {
-    "ru": "Показать ключ на экране",
-    "en": "Show token on screen"
+    "ru": "Показать ключ",
+    "en": "Show token"
   },
   "admin.mcp.hideSecret": {
     "ru": "Скрыть ключ",
     "en": "Hide token"
   },
   "admin.mcp.revokeHint": {
-    "ru": "Кнопка «Копировать» всегда копирует рабочий ключ, даже пока он скрыт для проектора. Перевыпуск вашей ссылки входа мгновенно отзывает все старые ключи MCP.",
-    "en": "Copy always places the real token on the clipboard while keeping it masked for projector safety. Rotating your personal sign-in link immediately revokes all previous MCP tokens."
+    "ru": "При копировании ключ попадёт в буфер обмена, даже если он скрыт. Чтобы отозвать все ключи MCP, обновите ссылку для входа.",
+    "en": "Copy includes the token even when hidden. Rotate your sign-in link to revoke all MCP tokens."
   },
   "admin.mcp.loading": {
     "ru": "Загружаю конфигурацию MCP…",

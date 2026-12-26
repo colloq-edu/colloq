@@ -12,6 +12,10 @@ export const quizzesMessages: MessageCatalog = {
   'quiz.title': { ru: 'Квиз', en: 'Quiz' },
 
   /* ------------------------------------------------- S1 · the PIN and name */
+  'quiz.join.guide': {
+    ru: 'Введите PIN с экрана преподавателя и укажите своё имя. Вопросы появятся здесь, когда начнётся игра.',
+    en: 'Enter the PIN on the classroom screen and your name. Questions will appear here when the game starts.',
+  },
   'quiz.join.kicker': { ru: 'Войти в игру', en: 'Join a game' },
   'quiz.join.pin': { ru: 'PIN игры', en: 'Game PIN' },
   'quiz.join.pinLabel': { ru: 'PIN игры: шесть цифр с экрана', en: 'Game PIN: the six digits on the screen' },
@@ -42,10 +46,10 @@ export const quizzesMessages: MessageCatalog = {
   /* -------------------------------------------------------- S2 · the lobby */
   'quiz.lobby.inGame': { ru: 'Вы в игре', en: 'You’re in' },
   'quiz.lobby.wait': {
-    ru: 'Вопросы появятся здесь сами — с вариантами целиком, смотреть на экран не обязательно.',
-    en: 'The questions will appear here by themselves, with every option in full — no need to squint at the screen.',
+    ru: 'Когда преподаватель начнёт игру, здесь появятся вопрос и варианты ответа.',
+    en: 'Questions and answers will appear here when the teacher starts the game.',
   },
-  'quiz.lobby.soon': { ru: 'Преподаватель вот-вот начнёт', en: 'The teacher is about to start' },
+  'quiz.lobby.soon': { ru: 'Ждём начала игры', en: 'The teacher is about to start' },
   'quiz.lobby.playing': { ru: 'в игре', en: 'playing' },
 
   /* ------------------------------------------------- S3, S7 · a question */
@@ -75,20 +79,20 @@ export const quizzesMessages: MessageCatalog = {
     en: { one: '{count} right', other: '{count} right' },
   },
 
-  'quiz.hint.single': { ru: 'Один ответ · после нажатия он засчитан', en: 'One answer · it counts the moment you tap' },
+  'quiz.hint.single': { ru: 'Выберите один вариант. Ответ отправится сразу.', en: 'One answer · it counts the moment you tap' },
   'quiz.hint.multiple': { ru: 'Отметьте все верные и нажмите «Ответить»', en: 'Mark every right one, then tap “Answer”' },
   'quiz.hint.poll': { ru: 'Опрос · верного ответа нет, очков тоже', en: 'A poll · no right answer and no points' },
-  'quiz.hint.truefalse': { ru: 'После нажатия ответ засчитан', en: 'It counts the moment you tap' },
+  'quiz.hint.truefalse': { ru: 'Ответ отправится сразу после выбора.', en: 'It counts the moment you tap' },
   'quiz.hint.number': { ru: 'Можно с запятой: 0,87', en: 'A decimal point is fine: 0.87' },
   'quiz.hint.text': { ru: 'Коротко, до {max} символов', en: 'Short, up to {max} characters' },
-  'quiz.hint.order': { ru: 'Перетащите за ручку справа · стрелками тоже можно', en: 'Drag by the handle on the right · or use the arrows' },
+  'quiz.hint.order': { ru: 'Меняйте порядок стрелками или перетаскивайте строки за значок справа.', en: 'Drag by the handle on the right · or use the arrows' },
 
   'quiz.answer.submit': { ru: 'Ответить', en: 'Answer' },
   'quiz.answer.done': { ru: 'Готово', en: 'Done' },
   'quiz.answer.true': { ru: 'Верно', en: 'True' },
   'quiz.answer.false': { ru: 'Неверно', en: 'False' },
   'quiz.answer.numberLabel': { ru: 'Ваш ответ числом', en: 'Your answer as a number' },
-  'quiz.answer.numberBad': { ru: 'Это не число — например, 0,87', en: 'That is not a number — e.g. 0.87' },
+  'quiz.answer.numberBad': { ru: 'Введите число, например 0,87', en: 'That is not a number — e.g. 0.87' },
   'quiz.answer.tolerance': { ru: 'допуск ±{value}', en: 'tolerance ±{value}' },
   'quiz.answer.textLabel': { ru: 'Ваш ответ', en: 'Your answer' },
   'quiz.answer.textPlaceholder': { ru: 'Ответ', en: 'Answer' },
@@ -99,7 +103,7 @@ export const quizzesMessages: MessageCatalog = {
   'quiz.answer.taken': { ru: 'Ответ принят', en: 'Answer received' },
   'quiz.answer.yours': { ru: 'Ваш ответ', en: 'Your answer' },
   'quiz.answer.waiting': { ru: 'Ждём остальных · ответили {answered} из {players}', en: 'Waiting for the others · {answered} of {players} answered' },
-  'quiz.answer.late': { ru: 'Время вышло — ответ не успел', en: 'Time ran out before the answer arrived' },
+  'quiz.answer.late': { ru: 'Время вышло. Ответ не засчитан.', en: 'Time ran out before the answer arrived' },
   'quiz.answer.problem.bad_answer': { ru: 'Сервер не принял ответ — попробуйте ещё раз', en: 'The server did not take that answer — try again' },
   'quiz.answer.problem.too_fast': { ru: 'Слишком быстро — нажмите ещё раз', en: 'Too fast — tap again' },
   'quiz.answer.problem.other': { ru: 'Ответ не принят — попробуйте ещё раз', en: 'The answer was not taken — try again' },

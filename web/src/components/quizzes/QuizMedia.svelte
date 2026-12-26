@@ -29,26 +29,19 @@
   const chartHeight = $derived(surface === 'projector' ? 400 : surface === 'phone' ? 200 : 240)
 </script>
 
-<div class={cn('min-w-0', className)}>
+<div class={cn('min-w-0', className)} data-surface={surface}>
   {#if media.kind === 'chart'}
     <QuizChart chart={media.chart} height={chartHeight} dense={surface !== 'projector'} label={chartLabel} />
   {:else if media.kind === 'code'}
     <Code
       code={media.text}
       lang={media.language === 'python' ? 'python' : media.language}
-      class={cn(
-        'border-l-2 border-accent bg-surface',
-        // `!`: Code sets its own 13 px (text-code), and cn() does not merge.
-        surface === 'projector' ? 'px-6 py-5 !text-[24px] !leading-[34px]' : 'px-3 py-2.5 !text-[14px] !leading-[20px]',
-      )}
+      class="quiz-code border-l-2 border-accent bg-surface"
     />
   {:else if media.kind === 'formula'}
     {@const html = texHtml(media.tex, true)}
     <div
-      class={cn(
-        'overflow-x-auto text-ink',
-        surface === 'projector' ? 'text-[34px]' : surface === 'phone' ? 'text-[17px]' : 'text-[20px]',
-      )}
+      class="formula overflow-x-auto text-ink"
     >
       {#if html !== null}{@html html}{:else}<p class="py-2 text-center font-mono text-[0.6em]">{media.tex}</p>{/if}
     </div>
@@ -58,10 +51,23 @@
       alt={media.alt}
       loading="eager"
       decoding="async"
-      class={cn(
-        'mx-auto block max-w-full object-contain',
-        surface === 'projector' ? 'max-h-[440px]' : surface === 'phone' ? 'max-h-[240px]' : 'max-h-[260px]',
-      )}
+      class="mx-auto block max-w-full object-contain"
     />
   {/if}
 </div>
+
+<style>
+  [data-surface] > :global(.quiz-code) { padding: 0.625rem 0.75rem; font-size: 14px; line-height: 20px; }
+  [data-surface="projector"] > :global(.quiz-code) { padding: 1.25rem 1.5rem; font-size: 24px; line-height: 34px; }
+  .formula { font-size: 20px; }
+  [data-surface="projector"] > .formula { font-size: 34px; }
+  [data-surface="phone"] > .formula { font-size: 17px; }
+  img { max-height: 260px; }
+  [data-surface="projector"] > img { max-height: 440px; }
+  [data-surface="phone"] > img { max-height: 240px; }
+  @media (min-width: 1024px) {
+    [data-surface]:not([data-surface="projector"]) > :global(.quiz-code) { font-size: 16px; line-height: 1.5rem; }
+    [data-surface="phone"] > .formula { font-size: 24px; }
+    [data-surface="phone"] > img { max-height: 400px; }
+  }
+</style>

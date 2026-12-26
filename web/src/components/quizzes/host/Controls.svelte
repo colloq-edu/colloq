@@ -66,18 +66,18 @@
 
 <nav class="flex shrink-0 items-center gap-6" aria-label={tr('quiz.host.controls')}>
   {#if phase === 'lobby'}
-    <button type="button" class="text-[15px] leading-[18px] text-faint transition-colors duration-quick hover:text-ink" onclick={(e) => act(e, locked ? 'unlock' : 'lock')}>
+    <button type="button" class="text-[15px] leading-[18px] text-muted transition-colors duration-quick hover:text-ink" onclick={(e) => act(e, locked ? 'unlock' : 'lock')}>
       {locked ? tr('quiz.host.unlock') : tr('quiz.host.lock')}
     </button>
   {/if}
   {#if canFullscreen}
-    <button type="button" class="flex items-center gap-2 text-[15px] leading-[18px] text-faint transition-colors duration-quick hover:text-ink" onclick={(e) => act(e, 'fullscreen')}>
+    <button type="button" class="flex items-center gap-2 text-[15px] leading-[18px] text-muted transition-colors duration-quick hover:text-ink" onclick={(e) => act(e, 'fullscreen')}>
       <span class="border border-brand-2/40 px-[6px] py-[2px] font-mono text-[13px] font-bold leading-4">{tr('quiz.host.keyF')}</span>
       {tr('quiz.host.fullscreen')}
     </button>
   {/if}
   {#if phase !== 'final'}
-    <button type="button" class="text-[15px] leading-[18px] text-faint transition-colors duration-quick hover:text-danger" onclick={(e) => act(e, 'end')}>
+    <button type="button" class="text-[15px] leading-[18px] text-muted transition-colors duration-quick hover:text-danger" onclick={(e) => act(e, 'end')}>
       {tr('quiz.host.end')}
     </button>
   {/if}

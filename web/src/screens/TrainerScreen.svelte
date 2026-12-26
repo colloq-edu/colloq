@@ -55,6 +55,8 @@
 
   let loading = $state(true)
   let itemLoading = $state(false)
+  let requestedItem: string | null = null
+  let itemRequest = 0
   let errorMsg = $state<string | null>(null)
   let actionError = $state<string | null>(null)
 
@@ -96,10 +98,12 @@
   }
 
   function syncAnswerControls(detail: EntrantTrainerItemDetail): void {
-    const savedLocal =
-      typeof localStorage !== 'undefined'
-        ? localStorage.getItem(draftStorageKey(route.slug, detail.id))
-        : null
+    let savedLocal: string | null = null
+    try {
+      savedLocal = localStorage.getItem(draftStorageKey(route.slug, detail.id))
+    } catch {
+      // Storage may be disabled. The server draft still works.
+    }
     currentCode = savedLocal ?? detail.draftCode ?? detail.config.starterCode ?? ''
 
     const last = detail.lastAnswer
@@ -191,20 +195,30 @@
   })
 
   async function loadItem(slug: string, itemId: string, preserveEditor = false): Promise<void> {
-    itemLoading = !preserveEditor
+    // A slow response for the previous task must never replace the active editor.
+    const request = ++itemRequest
+    requestedItem = itemId
+    itemLoading = true
     try {
       const detail = await trainerApi.item(slug, itemId)
+      if (request !== itemRequest || route.slug !== slug || selectedSummary?.id !== itemId) return
       const prevId = itemDetail?.id
       itemDetail = detail
       if (!preserveEditor || prevId !== detail.id) {
         syncAnswerControls(detail)
       }
     } catch (err) {
+      if (request !== itemRequest || route.slug !== slug || selectedSummary?.id !== itemId) return
       if (err instanceof TrainerApiError && err.reason === 'not_started') {
         itemDetail = null
+      } else {
+        actionError = err instanceof Error ? err.message : tr('trainers.error.actionFailed')
       }
     } finally {
-      itemLoading = false
+      if (request === itemRequest) {
+        requestedItem = null
+        itemLoading = false
+      }
     }
   }
 
@@ -222,6 +236,7 @@
         entrantApi.me().catch(() => ({ entrant: null, key: null, link: null })),
         trainerApi.trainer(slug),
       ])
+      if (slug !== route.slug) return
       me = meRes
       if (meRes.entrant && !joinName) joinName = meRes.entrant.name
       clockOffset = trainerRes.now - Date.now()
@@ -264,7 +279,7 @@
   $effect(() => {
     const summary = selectedSummary
     if (!viewData || viewData.lockedBeforeStart || !summary) return
-    if (itemDetail?.id !== summary.id) {
+    if (itemDetail?.id !== summary.id && requestedItem !== summary.id) {
       actionError = null
       void loadItem(route.slug, summary.id, false)
     }
@@ -281,7 +296,7 @@
         const parsed = JSON.parse(String(ev.data ?? '{}')) as { change?: string }
         if (parsed?.change) changeKind = parsed.change
       } catch {}
-      if (changeKind === 'run' && itemDetail) {
+      if (changeKind === 'run' && itemDetail && itemDetail.id === selectedSummary?.id) {
         void loadItem(slug, itemDetail.id, true)
         return
       }
@@ -307,7 +322,7 @@
     const activeId = itemDetail?.id
     if (!hasPendingAttempt || !activeId) return
     const timer = setInterval(() => {
-      void loadItem(slug, activeId, true)
+      if (activeId === selectedSummary?.id) void loadItem(slug, activeId, true)
     }, 2500)
     return () => clearInterval(timer)
   })
@@ -401,7 +416,7 @@
     actionError = null
     try {
       const res = await trainerApi.revealHint(route.slug, itemDetail.id)
-      if (res.item) itemDetail = res.item
+      if (res.item && res.item.id === selectedSummary?.id) itemDetail = res.item
       await refreshAll(route.slug, true)
     } catch (err) {
       actionError = err instanceof Error ? err.message : tr('trainers.error.actionFailed')
@@ -411,12 +426,12 @@
   }
 
   async function handleRunCode(): Promise<void> {
-    if (!itemDetail || runBusy || submitBusy) return
+    if (!itemDetail || runBusy || submitBusy || !viewData?.mine?.joined) return
     runBusy = true
     actionError = null
     try {
       const res = await trainerApi.runCode(route.slug, itemDetail.id, currentCode)
-      if (res.item) itemDetail = res.item
+      if (res.item && res.item.id === selectedSummary?.id) itemDetail = res.item
     } catch (err) {
       actionError = err instanceof Error ? err.message : tr('trainers.error.actionFailed')
     } finally {
@@ -425,12 +440,13 @@
   }
 
   async function handleSubmitCode(): Promise<void> {
-    if (!itemDetail || submitBusy || runBusy) return
+    if (!itemDetail || submitBusy || runBusy || !viewData?.mine?.joined) return
+    if (!itemDetail.mine?.solved && itemDetail.mine?.submitsLeft === 0) return
     submitBusy = true
     actionError = null
     try {
       const res = await trainerApi.submitCode(route.slug, itemDetail.id, currentCode)
-      if (res.item) itemDetail = res.item
+      if (res.item && res.item.id === selectedSummary?.id) itemDetail = res.item
     } catch (err) {
       actionError = err instanceof Error ? err.message : tr('trainers.error.actionFailed')
     } finally {
@@ -445,6 +461,7 @@
       case 'multiple':
         return multiPicks.length > 0 ? { kind: 'multiple', options: multiPicks } : null
       case 'number': {
+        if (!numberInput.trim()) return null
         const v = Number(numberInput.trim().replace(',', '.'))
         return Number.isFinite(v) ? { kind: 'number', value: v } : null
       }
@@ -470,7 +487,7 @@
     actionError = null
     try {
       const res = await trainerApi.submitAnswer(route.slug, itemDetail.id, payload)
-      if (res.item) itemDetail = res.item
+      if (res.item && res.item.id === selectedSummary?.id) itemDetail = res.item
       viewData = res.trainerView
       void loadBoard(route.slug)
     } catch (err) {
@@ -625,7 +642,7 @@
   {/if}
 {/snippet}
 
-<div class="flex min-h-screen flex-col bg-canvas text-ink">
+<div class="competition-ui flex h-full flex-col overflow-auto bg-canvas text-ink [overflow-wrap:anywhere] trainer-screen">
   {#if route.view !== 'screen'}
     <TopBar
       name={me?.entrant?.name ?? null}
@@ -699,7 +716,7 @@
     {@const phase = trainerPhase(viewData.trainer, now)}
     <!-- Trainer Header (T1, T2, T3) -->
     <header class="border-b border-line bg-canvas px-4 pt-5 sm:px-10">
-      <div class="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div class="mx-auto flex trainer-width flex-col gap-4">
         <div class="flex flex-wrap items-start justify-between gap-6">
           <div class="flex min-w-0 flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-2.5">
@@ -719,7 +736,7 @@
                 · {tr('trainers.header.entrants', { count: viewData.entrants })}
               </span>
             </div>
-            <h1 class="text-head font-black tracking-tight text-ink sm:text-[26px] sm:leading-8">
+            <h1 class="text-head font-black tracking-tight text-ink trainer-title">
               {viewData.trainer.title}
             </h1>
           </div>
@@ -766,8 +783,8 @@
         </div>
 
         <!-- View Tabs -->
-        <nav class="flex items-center justify-between gap-4">
-          <div class="flex items-center gap-6">
+        <nav class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               class="border-b-2 pb-2.5 text-ui font-bold {route.view === 'tasks'
@@ -800,7 +817,7 @@
             </button>
           </div>
 
-          <div class="flex items-center gap-3 pb-2">
+          <div class="flex flex-wrap items-center gap-3 pb-2 empty:hidden">
             {#if viewData.trainer.preset === 'trainer' && route.view === 'tasks' && !viewData.lockedBeforeStart && viewData.items.length > 1}
               <button
                 type="button"
@@ -837,7 +854,7 @@
     <!-- One-time newcomer key banner shown ONLY immediately after minting a fresh participant key on join -->
     {#if justIssuedKey}
       <div class="border-b border-accent bg-[#DDF3FB] px-4 py-2.5 sm:px-10">
-        <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 text-2xs text-ink">
+        <div class="mx-auto flex trainer-width flex-wrap items-center justify-between gap-3 text-2xs text-ink">
           <span>
             {tr('trainers.keyBanner.text')}
             <strong class="ml-1 font-mono text-primary">{justIssuedKey}</strong>
@@ -854,7 +871,7 @@
     {/if}
 
     {#if route.view === 'leaderboard'}
-      <main class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-10">
+      <main class="mx-auto w-full trainer-width px-4 py-6 sm:px-10">
         {#if board}
           <TrainerLeaderboard {board} onselectitem={selectItemIndex} />
         {:else}
@@ -868,25 +885,31 @@
       {#if !viewData.mine?.joined && viewData.accepting !== 'draft'}
         <div class="border-b border-line bg-surface px-4 py-4 sm:px-10">
           <form
-            class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4"
+            class="mx-auto flex trainer-width flex-wrap items-center justify-between gap-4"
             onsubmit={handleJoin}
           >
             <div class="flex flex-col gap-0.5">
               <span class="text-ui font-bold text-ink">{tr('trainers.join.title')}</span>
-              <span class="text-2xs text-muted">{tr('trainers.join.hint')}</span>
+              {#if !me?.entrant}
+                <button type="button" class="text-left text-2xs font-semibold text-accent-text underline underline-offset-4"
+                  aria-expanded={showKeyModal} onclick={() => (showKeyModal = !showKeyModal)}>
+                  {tr('trainers.join.hint')}
+                </button>
+              {/if}
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
               <input
                 type="text"
                 bind:value={joinName}
+                aria-label={tr('trainers.join.placeholder')}
                 placeholder={tr('trainers.join.placeholder')}
-                class="h-10 w-64 border border-line bg-canvas px-3 font-mono text-ui text-ink focus:border-primary focus:outline-none"
+                class="h-11 w-64 max-w-full border border-line bg-canvas px-3 font-mono text-ui text-ink focus:border-primary focus:outline-none"
                 required
               />
               <button
                 type="submit"
                 disabled={joinBusy}
-                class="h-10 bg-brand px-5 text-micro font-black uppercase tracking-caps text-white disabled:opacity-50"
+                class="min-h-11 bg-brand px-5 text-ui font-bold text-white disabled:opacity-50"
               >
                 {tr('trainers.join.submit')}
               </button>
@@ -915,7 +938,7 @@
                 <button
                   type="button"
                   disabled={startBusy}
-                  class="h-10 bg-brand px-6 text-micro font-black uppercase tracking-caps text-white disabled:opacity-50"
+                  class="min-h-11 bg-brand px-6 text-ui font-bold text-white disabled:opacity-50"
                   onclick={handleStartTimer}
                 >
                   {tr('trainers.start.button')}
@@ -931,11 +954,12 @@
             {@const active = it.position === selectedIndex}
             <button
               type="button"
-              class="shrink-0 border px-2.5 py-1 font-mono text-2xs font-bold {active
+              class="shrink-0 border min-h-10 min-w-10 px-2.5 py-1 font-mono text-2xs font-bold {active
                 ? 'border-primary bg-brand text-white'
                 : it.mine?.solved
                   ? 'border-positive/40 bg-positive/10 text-positive'
                   : 'border-line bg-canvas text-ink'}"
+              aria-current={active ? 'step' : undefined}
               onclick={() => selectItemIndex(it.position)}
             >
               {it.ordinalLabel}
@@ -943,9 +967,9 @@
           {/each}
         </div>
 
-        <div class="mx-auto flex w-full max-w-[1440px] flex-1 items-stretch">
+        <div class="mx-auto flex w-full trainer-width flex-1 items-stretch">
           <!-- Left Chapter & Task Rail (Desktop T1 / T2) -->
-          <aside class="hidden w-[272px] shrink-0 flex-col border-r border-line bg-surface lg:flex">
+          <aside class="sticky top-0 hidden max-h-dvh task-list self-start shrink-0 flex-col border-r border-line bg-surface lg:flex">
             {#if viewData.mine?.joined && (reviewItems.length > 0 || railFilter === 'review')}
               <div class="flex border-b border-line bg-canvas p-1.5 text-micro font-bold">
                 <button
@@ -974,7 +998,7 @@
                 {tr('trainers.fluency.emptyReview')}
               </div>
             {:else if viewData.chapters.length > 1}
-              <div class="flex flex-1 flex-col overflow-y-auto">
+              <div class="flex min-h-0 flex-auto flex-col overflow-y-auto">
                 {#each viewData.chapters as ch (ch.id)}
                   {@const chapterItems = displayedItems.filter((x) => x.chapterId === ch.id)}
                   {#if chapterItems.length > 0}
@@ -985,9 +1009,10 @@
                       {@const active = it.position === selectedIndex}
                       <button
                         type="button"
-                        class="flex items-start gap-2.5 border-b border-line border-l-[3px] px-3.5 py-2.5 text-left {active
+                        class="flex shrink-0 items-start gap-2.5 border-b border-line border-l-[3px] px-3.5 py-2.5 text-left {active
                           ? 'border-l-primary bg-canvas'
                           : 'border-l-transparent hover:bg-canvas/60'}"
+                        aria-current={active ? 'step' : undefined}
                         onclick={() => selectItemIndex(it.position)}
                       >
                         <span
@@ -1000,7 +1025,7 @@
                           {it.ordinalLabel}
                         </span>
                         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span class="truncate text-2xs {active ? 'font-bold text-ink' : 'text-ink'}">
+                          <span class="line-clamp-2 text-2xs {active ? 'font-bold text-ink' : 'text-ink'}">
                             {it.title}
                           </span>
                           <span class="text-micro text-muted">
@@ -1023,14 +1048,15 @@
                 {/each}
               </div>
             {:else}
-              <div class="flex flex-1 flex-col overflow-y-auto">
+              <div class="flex min-h-0 flex-auto flex-col overflow-y-auto">
                 {#each displayedItems as it (it.id)}
                   {@const active = it.position === selectedIndex}
                   <button
                     type="button"
-                    class="flex items-start gap-2.5 border-b border-line border-l-[3px] px-3.5 py-2.5 text-left {active
+                    class="flex shrink-0 items-start gap-2.5 border-b border-line border-l-[3px] px-3.5 py-2.5 text-left {active
                       ? 'border-l-primary bg-canvas'
                       : 'border-l-transparent hover:bg-canvas/60'}"
+                    aria-current={active ? 'step' : undefined}
                     onclick={() => selectItemIndex(it.position)}
                   >
                     <span
@@ -1043,7 +1069,7 @@
                       {it.ordinalLabel}
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span class="truncate text-2xs {active ? 'font-bold text-ink' : 'text-ink'}">
+                      <span class="line-clamp-2 text-2xs {active ? 'font-bold text-ink' : 'text-ink'}">
                         {it.title}
                       </span>
                       <span class="text-micro text-muted">{tr(`trainers.kind.${it.kind}`)}</span>
@@ -1063,9 +1089,11 @@
 
           <!-- Center Active Item Workspace -->
           <main class="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 sm:px-8">
-            {#if itemLoading && !itemDetail}
+            {#if itemLoading && itemDetail?.id !== selectedSummary?.id}
               <div class="py-10 text-ui text-muted">{tr('common.loading')}</div>
-            {:else if itemDetail}
+            {:else if actionError && itemDetail?.id !== selectedSummary?.id}
+              <p role="alert" class="text-ui text-danger">{actionError}</p>
+            {:else if itemDetail && itemDetail.id === selectedSummary?.id}
               <!-- Item Title & AST / Fluency Badges -->
               <div class="flex flex-col gap-2">
                 <div class="flex flex-wrap items-center gap-2">
@@ -1091,7 +1119,7 @@
                   {/if}
                   {@render fluencyBadge(itemDetail)}
                 </div>
-                <h2 class="text-title font-black text-ink sm:text-[20px] sm:leading-6">
+                <h2 class="text-head font-black text-ink">
                   {itemDetail.title}
                 </h2>
               </div>
@@ -1140,7 +1168,7 @@
               </div>
 
               {#if actionError}
-                <div class="border border-danger/40 bg-danger/5 px-4 py-2.5 text-2xs font-bold text-danger">
+                <div role="alert" class="border border-danger/40 bg-danger/5 px-4 py-2.5 text-2xs font-bold text-danger">
                   {actionError}
                 </div>
               {/if}
@@ -1158,7 +1186,7 @@
 
                 <div class="flex flex-col border border-primary/50 bg-canvas">
                   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2">
-                    <span class="text-micro font-black uppercase tracking-caps text-primary">
+                    <span class="text-2xs font-semibold text-primary">
                       {tr('trainers.expr.inputLabel')}
                     </span>
                     <button
@@ -1181,7 +1209,7 @@
                 </div>
               {:else if itemDetail.kind === 'code'}
                 <div class="flex flex-col border border-line bg-canvas">
-                  <div class="flex items-center justify-between border-b border-line bg-surface px-3.5 py-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2">
                     <span class="font-mono text-micro font-bold text-ink">
                       Python 3 · {itemDetail.config.entryName || 'solution.py'}
                     </span>
@@ -1241,11 +1269,11 @@
                     </span>
                   </div>
 
-                  <div class="flex items-center gap-2.5">
+                  <div class="flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
                       disabled={runBusy || submitBusy || !viewData.mine?.joined}
-                      class="h-10 border border-primary bg-canvas px-4 text-micro font-black uppercase tracking-caps text-primary hover:bg-raised disabled:opacity-50"
+                      class="min-h-11 border border-primary bg-canvas px-4 text-ui font-bold text-primary hover:bg-raised disabled:opacity-50"
                       onclick={handleRunCode}
                     >
                       {runBusy ? tr('trainers.action.running') : tr('trainers.action.run')}
@@ -1253,7 +1281,7 @@
                     <button
                       type="button"
                       disabled={submitBusy || runBusy || !viewData.mine?.joined || (!itemDetail.mine?.solved && itemDetail.mine?.submitsLeft === 0)}
-                      class="h-10 bg-brand px-5 text-micro font-black uppercase tracking-caps text-white disabled:opacity-50"
+                      class="min-h-11 bg-brand px-5 text-ui font-bold text-white disabled:opacity-50"
                       onclick={handleSubmitCode}
                     >
                       {submitBusy
@@ -1293,6 +1321,7 @@
                     {#each itemDetail.config.options as opt, idx (opt.id)}
                       <button
                         type="button"
+                        aria-pressed={singlePick === opt.id}
                         class="flex items-center gap-3 border px-4 py-3 text-left {singlePick === opt.id
                           ? 'border-primary bg-raised'
                           : 'border-line bg-canvas hover:bg-surface'}"
@@ -1313,6 +1342,7 @@
                       {@const checked = multiPicks.includes(opt.id)}
                       <button
                         type="button"
+                        aria-pressed={checked}
                         class="flex items-center gap-3 border px-4 py-3 text-left {checked
                           ? 'border-primary bg-raised'
                           : 'border-line bg-canvas hover:bg-surface'}"
@@ -1333,9 +1363,10 @@
                       <input
                         type="text"
                         inputmode="decimal"
+                        aria-label={itemDetail.title}
                         bind:value={numberInput}
                         placeholder="0.0"
-                        class="h-11 w-56 border border-line bg-canvas px-3.5 font-mono text-ui text-ink focus:border-primary focus:outline-none"
+                        class="h-11 w-56 min-w-0 border border-line bg-canvas px-3.5 font-mono text-ui text-ink focus:border-primary focus:outline-none"
                       />
                       {#if itemDetail.config.unit}
                         <span class="font-mono text-ui text-muted">{itemDetail.config.unit}</span>
@@ -1344,9 +1375,10 @@
                   {:else if itemDetail.kind === 'text'}
                     <input
                       type="text"
+                      aria-label={itemDetail.title}
                       bind:value={textInput}
                       placeholder={tr('trainers.question.textPlaceholder')}
-                      class="h-11 w-full max-w-[460px] border border-line bg-canvas px-3.5 font-mono text-ui text-ink focus:border-primary focus:outline-none"
+                      class="h-11 w-full answer-field border border-line bg-canvas px-3.5 font-mono text-ui text-ink focus:border-primary focus:outline-none"
                     />
                   {:else if itemDetail.kind === 'order'}
                     <div class="flex flex-col gap-2">
@@ -1407,7 +1439,7 @@
                   <button
                     type="button"
                     disabled={submitBusy || !viewData.mine?.joined || (!itemDetail.mine?.solved && itemDetail.mine?.submitsLeft === 0)}
-                    class="h-10 bg-brand px-6 text-micro font-black uppercase tracking-caps text-white disabled:opacity-50"
+                    class="min-h-11 bg-brand px-6 text-ui font-bold text-white disabled:opacity-50"
                     onclick={handleSubmitQuestion}
                   >
                     {submitBusy
@@ -1452,8 +1484,8 @@
                   </span>
                   <div class="flex flex-col divide-y divide-line border border-line bg-canvas">
                     {#each itemDetail.attempts.slice(0, 6) as att (att.id)}
-                      <div class="flex items-center justify-between gap-3 px-3.5 py-2 text-2xs">
-                        <div class="flex items-center gap-2.5">
+                      <div class="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 text-2xs">
+                        <div class="flex flex-wrap items-center gap-2.5">
                           <span class="font-mono text-muted">#{att.number}</span>
                           <span class="text-micro uppercase text-muted">
                             {att.kind === 'run'
@@ -1487,7 +1519,7 @@
           </main>
 
           <!-- Right Topic Mastery Map, Scoring Formula & Mini-Leaderboard Rail (T2) -->
-          <aside class="hidden w-[288px] shrink-0 flex-col gap-5 border-l border-line bg-canvas p-5 xl:flex">
+          <aside class="hidden progress-panel shrink-0 flex-col gap-5 border-l border-line bg-canvas p-5 xl:flex">
             {#if chapterMastery.length > 0}
               <div class="flex flex-col gap-2.5 border border-line bg-surface p-3.5">
                 <span class="text-micro font-black uppercase tracking-caps text-ink">
@@ -1536,13 +1568,13 @@
               <span class="text-micro font-black uppercase tracking-caps text-ink">
                 {tr('trainers.rules.cardTitle')}
               </span>
-              <div class="flex items-center justify-between text-2xs">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.wrongPenalty')}</span>
                 <span class="font-mono font-bold text-danger">
                   −{viewData.trainer.scoring.wrongSubmitPenaltyPct} %
                 </span>
               </div>
-              <div class="flex items-center justify-between text-2xs">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.freeRuns')}</span>
                 <span class="font-mono font-bold text-ink">
                   {viewData.trainer.scoring.freeRuns === null
@@ -1553,13 +1585,13 @@
                       })}
                 </span>
               </div>
-              <div class="flex items-center justify-between text-2xs">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.hintCost')}</span>
                 <span class="font-mono font-bold text-warning">
                   −{viewData.trainer.scoring.hintPenaltyPct} %
                 </span>
               </div>
-              <div class="flex items-center justify-between text-2xs">
+              <div class="flex items-center justify-between gap-3 text-2xs metric">
                 <span class="text-muted">{tr('trainers.rules.floor')}</span>
                 <span class="font-mono font-bold text-positive">
                   {viewData.trainer.scoring.floorPct} %
@@ -1607,3 +1639,14 @@
     {/if}
   {/if}
 </div>
+
+<style>
+  .trainer-screen > *, .metric > span:last-child { flex-shrink: 0; }
+  .trainer-width { max-width: 1440px; }
+  .task-list { width: 272px; }
+  .progress-panel { width: 288px; }
+  .answer-field { max-width: 460px; }
+  @media (min-width: 640px) {
+    .trainer-title { font-size: 26px; line-height: 2rem; }
+  }
+</style>
