@@ -13,6 +13,13 @@ tags the release. Do not edit it by hand in feature pull requests; see
 [RELEASING.md](RELEASING.md) for the release flow. The 0.1.0 section below was
 written by hand before that.
 
+## [0.34.1](https://github.com/colloq-edu/colloq/compare/v0.34.0...v0.34.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ui:** improve quiz and trainer layouts, fit MCP tabs and refresh the landing page ([#83](https://github.com/colloq-edu/colloq/issues/83)) ([9ec8933](https://github.com/colloq-edu/colloq/commit/9ec893354fe6340ba36eed4a7809687c7ab9d468))
+
 ## [0.34.0](https://github.com/colloq-edu/colloq/compare/v0.33.0...v0.34.0) (2026-12-15)
 
 
