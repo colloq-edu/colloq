@@ -120,12 +120,12 @@
   }
 </script>
 
-<div class="lg:grid lg:grid-cols-2 lg:items-start lg:gap-10 lg:pt-10">
-  <section class="flex min-w-0 flex-col gap-[14px] px-5 pb-5 pt-6 lg:gap-6 lg:pt-0">
+<div class="question-layout">
+  <section class="flex min-w-0 flex-col gap-[14px] px-5 pb-5 pt-6 prompt">
     {#if label}
       <p class="text-sm font-bold uppercase leading-5 tracking-label text-accent-text">{label}</p>
     {/if}
-    <h1 class="text-[24px] font-black leading-[28px] md:text-[32px] md:leading-[38px] xl:text-[40px] xl:leading-[46px] tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">
+    <h1 class="text-[24px] font-black leading-[28px] question-title tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">
       <QuizText text={question.prompt} />
     </h1>
     {#if question.media?.kind === 'chart'}
@@ -143,7 +143,7 @@
     <MediaSheet media={question.media} {mediaUrl} onclose={() => (expanded = false)} />
   {/if}
 
-  <div class="min-w-0 lg:border-l lg:border-line lg:pl-5">
+  <div class="min-w-0 answers">
     {#if phase === 'reading'}
       <p class="px-5 pt-2 text-[20px] font-bold leading-7 text-muted" aria-live="polite">
         {readingLeft > 0 ? tr('quiz.reading.options', { count: readingLeft }) : tr('quiz.reading.soon')}
@@ -170,12 +170,12 @@
             <li>
               <button
                 type="button"
-                class="flex min-h-[68px] w-full bg-canvas hover:bg-raised focus-visible:outline-primary lg:min-h-[84px] text-left transition-colors duration-quick active:bg-surface {on ? 'border-2 border-primary' : 'border border-line'}"
+                class="flex min-h-[68px] w-full bg-canvas hover:bg-raised focus-visible:outline-primary choice text-left transition-colors duration-quick active:bg-surface {on ? 'border-2 border-primary' : 'border border-line'}"
                 aria-pressed={question.kind === 'multiple' ? on : undefined}
                 onclick={() => pick(option.id)}
               >
                 <OptionLetter letter={letterOf(question, option.id, i)} state={on ? 'picked' : 'idle'} />
-                <span class="flex min-w-0 grow items-center px-[14px] py-2 text-[17px] font-bold leading-[22px] md:text-[20px] md:leading-7 text-ink [overflow-wrap:anywhere]">
+                <span class="flex min-w-0 grow items-center px-[14px] py-2 text-[17px] font-bold leading-[22px] choice-label text-ink [overflow-wrap:anywhere]">
                   <QuizText text={option.text} />
                 </span>
               </button>
@@ -217,7 +217,7 @@
         <form class="flex flex-col gap-4 px-5" onsubmit={submit} novalidate>
           <div class="flex h-[84px] items-center border border-primary bg-surface pl-5">
             <input
-              class="h-full min-w-0 grow bg-transparent font-mono text-[32px] font-bold leading-[40px] sm:text-[44px] sm:leading-[54px] text-ink placeholder:text-faint focus:outline-none"
+              class="h-full min-w-0 grow bg-transparent font-mono text-[32px] font-bold leading-[40px] numeric text-ink placeholder:text-faint focus:outline-none"
               value={draft.number}
               oninput={onNumberInput}
               inputmode="decimal"
@@ -287,7 +287,33 @@
       {#if problemText}
         <p class="px-5 pt-3 text-[14px] leading-[18px] text-danger" role="alert">{problemText}</p>
       {/if}
-      <p class="px-5 pt-4 text-center text-[15px] leading-[22px] text-muted lg:text-left">{hint}</p>
+      <p class="px-5 pt-4 text-center text-[15px] leading-[22px] text-muted hint">{hint}</p>
     {/if}
   </div>
 </div>
+
+<style>
+  @media (min-width: 640px) {
+    .numeric { font-size: 44px; line-height: 54px; }
+  }
+  @media (min-width: 768px) {
+    .question-title { font-size: 32px; line-height: 38px; }
+    .choice-label { font-size: 20px; line-height: 1.75rem; }
+  }
+  @media (min-width: 1024px) {
+    .question-layout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 2.5rem;
+      padding-top: 2.5rem;
+    }
+    .prompt { gap: 1.5rem; padding-top: 0; }
+    .answers { border-left: 1px solid rgb(var(--line)); padding-left: 1.25rem; }
+    .choice { min-height: 84px; }
+    .hint { text-align: left; }
+  }
+  @media (min-width: 1280px) {
+    .question-title { font-size: 40px; line-height: 46px; }
+  }
+</style>

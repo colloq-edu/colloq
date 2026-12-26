@@ -153,20 +153,20 @@
   }
 </script>
 
-<main class="reading-ui mx-auto flex min-h-full w-full max-w-[600px] flex-col bg-canvas pb-10 [overflow-wrap:anywhere] lg:grid lg:max-w-[1120px] lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-center lg:px-10 lg:pb-20">
-  <div class="px-6 pt-5 lg:col-span-2 lg:mx-6 lg:border-b lg:border-line lg:px-0 lg:py-8">
+<main class="reading-ui mx-auto flex min-h-full w-full max-w-[600px] flex-col bg-canvas pb-10 [overflow-wrap:anywhere]">
+  <div class="px-6 pt-5">
     <Wordmark tone="onLight" />
   </div>
 
-  <header class="flex flex-col gap-2 px-6 pb-8 pt-12 lg:gap-6 lg:py-12">
+  <header class="flex flex-col gap-2 px-6 pb-8 pt-12">
     <p class="text-[13px] font-black uppercase leading-4 tracking-section text-muted">{tr('quiz.join.kicker')}</p>
-    <h1 class="text-[56px] font-black leading-[56px] tracking-[-0.04em] text-ink lg:text-[96px] lg:leading-none">{tr('quiz.title')}</h1>
-    <p class="hidden max-w-[34ch] text-[20px] leading-8 text-muted lg:block">
+    <h1 class="text-[56px] font-black leading-[56px] tracking-[-0.04em] text-ink">{tr('quiz.title')}</h1>
+    <p class="guide text-muted" class:fromQr>
       {tr(fromQr ? 'quiz.join.fromQr' : 'quiz.join.guide')}
     </p>
   </header>
 
-  <form class="flex min-w-0 flex-col lg:border-l lg:border-line lg:py-6 lg:pl-10" onsubmit={submit} novalidate>
+  <form class="flex min-w-0 flex-col" onsubmit={submit} novalidate>
     <div class="flex flex-col gap-[10px] px-6 pb-7">
       <span id="quiz-pin-label" class="text-sm font-bold uppercase leading-5 tracking-label text-muted">
         {tr('quiz.join.pin')}
@@ -262,17 +262,31 @@
       >
         {joining ? tr('quiz.join.joining') : tr('quiz.join.submit')}
       </button>
-      {#if fromQr}
-        <p class="flex items-center justify-center gap-2 text-[14px] leading-4 text-muted lg:hidden">
-          <svg class="size-[14px] shrink-0" viewBox="0 0 14 14" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="1.3">
-              <rect x="1" y="1" width="4.5" height="4.5" /><rect x="8.5" y="1" width="4.5" height="4.5" />
-              <rect x="1" y="8.5" width="4.5" height="4.5" /><path d="M8.5 8.5h2v2M13 8.5v4.5h-4.5" />
-            </g>
-          </svg>
-          {tr('quiz.join.fromQr')}
-        </p>
-      {/if}
     </div>
   </form>
 </main>
+
+<style>
+  .guide { display: none; }
+  .guide.fromQr { display: block; font-size: 14px; }
+  @media (min-width: 1024px) {
+    main {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto 1fr;
+      align-items: center;
+      max-width: 1120px;
+      padding: 0 2.5rem 5rem;
+    }
+    main > div {
+      grid-column: span 2;
+      margin-inline: 1.5rem;
+      padding: 2rem 0;
+      border-bottom: 1px solid rgb(var(--line));
+    }
+    header { gap: 1.5rem; padding-block: 3rem; }
+    h1 { font-size: 96px; line-height: 1; }
+    header .guide { display: block; max-width: 34ch; font-size: 20px; line-height: 2rem; }
+    form { padding-block: 1.5rem; padding-left: 2.5rem; border-left: 1px solid rgb(var(--line)); }
+  }
+</style>
